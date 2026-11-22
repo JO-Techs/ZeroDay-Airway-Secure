@@ -1,0 +1,24 @@
+unit: boarding-pass
+side_effects: []
+branches:
+  - source_loc: "src/controllers/boardingpass.controller.js:3"
+    condition: "booking exists and request.user owns it"
+    behavior: "Serve pass through a server-generated safe file mapping."
+    must_preserve: true
+  - source_loc: "src/controllers/boardingpass.controller.js:3"
+    condition: "booking is absent or requester is not owner"
+    behavior: "Return 403 or nondisclosing 404."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/boardingpass.controller.js:3"
+    trigger: "untrusted filename or path"
+    outcome: "No file access; JSON 404"
+    contract: "404"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/boardingpass.controller.js:3"
+    scope: "Read-only pass lookup and response."
+    isolation: "database default"
+    must_preserve: false

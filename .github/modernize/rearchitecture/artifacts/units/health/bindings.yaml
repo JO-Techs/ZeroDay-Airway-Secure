@@ -1,0 +1,9 @@
+unit: health
+bindings:
+  - type: route-declaration
+    name: "GET /healthz"
+    source_loc: "src/server.js:52"
+    target: "Django GET /api/health/"
+    must_appear_in_target: true
+    notes: "Public endpoint may expose only status."
+runtime_config: []

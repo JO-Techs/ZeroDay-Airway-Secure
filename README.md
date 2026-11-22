@@ -1,1 +1,95 @@
-# ZeroDay-Airway-Secure
+# ZeroDay Airways — secure Django rewrite
+
+A new server-rendered Django application with a same-origin Django REST Framework API. It preserves the airline booking experience—flight search/details/reviews, registration and login, profile and avatar management, bookings and cancellation, boarding-pass download, staff administration, an information page, and a health check—without importing the vulnerable source implementation.
+
+The source repository `C:\Users\joelt\Development\ZeroDay-Airways` is a read-only behavior/UI reference. The target reuses the visual stylesheet and logo as static assets; it does not copy source application logic or enable URL-based avatar imports.
+
+## Requirements and local setup
+
+- Python 3.14 (Django 6.1.3 supports Python 3.14; dependency versions are pinned in `requirements.txt`).
+- SQLite is the local default. Production requires PostgreSQL and TLS.
+
+PowerShell:
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.lock.txt
+Copy-Item .env.example .env
+```
+
+Generate a fresh local key; paste the result into `.env` as `DJANGO_SECRET_KEY`:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Then initialize and run:
+
+```powershell
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver
+```
+
+Open `http://127.0.0.1:8000/`. Create an account from the UI; create a staff account with `python manage.py createsuperuser`. The staff dashboard is `/admin/`; Django's staff-only control panel is `/django-admin/`. Health is available at `/api/health/`.
+
+`.env` is ignored by git. Do not copy secrets from the source repository, check in actual credentials, or enable `DJANGO_DEBUG` in a deployed environment.
+
+## REST endpoints
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `GET /api/health/` | Public | Minimal database-backed readiness response |
+| `GET /api/flights/` | Public | Bounded, paginated flight list; optional `origin`, `destination`, `date` filters |
+| `GET /api/flights/{uuid}/` | Public | Flight details and plain-text reviews |
+| `POST /api/flights/{uuid}/reviews/` | Session + CSRF | Create one bounded review per user/flight |
+| `GET, POST /api/bookings/` | Session + CSRF for POST | Owner-only list and booking creation |
+| `GET /api/bookings/{uuid}/` | Owner session | Booking detail |
+| `POST /api/bookings/{uuid}/cancel/` | Owner session + CSRF | Atomic cancellation and seat restoration |
+| `GET /api/boarding-pass/{uuid}/` | Owner session | Download a generated text boarding pass |
+| `POST /api/auth/register/`, `POST /api/auth/login/` | Anonymous + CSRF | Registration and session login (throttled) |
+| `POST /api/auth/logout/`, `GET /api/auth/me/` | Session; logout + CSRF | Session lifecycle |
+| `GET, PATCH /api/profile/`, `POST /api/avatar/` | Own session; writes + CSRF | Profile and avatar management |
+| `GET /api/avatar/{user_uuid}/` | Own session | Private avatar delivery; other IDs are not disclosed |
+| `GET /api/admin/dashboard/` | Staff session | Audited operational counts |
+
+For API clients, first GET `/api/auth/csrf/` or a rendered form, then send the returned CSRF token in `X-CSRFToken` and retain the same-origin session cookie. SessionAuthentication and Django middleware enforce CSRF on unsafe requests; do not disable those checks.
+
+## Production settings
+
+Set `APP_ENV=production`, `DJANGO_SECRET_KEY` (at least 50 random characters), `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and a `DATABASE_URL` such as:
+
+```text
+postgresql://airways_app:URL_ENCODED_PASSWORD@db.example:5432/airways?sslmode=require
+```
+
+The database URL must use PostgreSQL and `sslmode=require`, `verify-ca`, or `verify-full`; production rejects SQLite and missing/weak secrets. Run `python manage.py migrate`, `python manage.py createcachetable`, and `python manage.py collectstatic --noinput` using the migration/deployment role before starting app workers. Use a least-privilege application role and a separate migration role. Configure a trusted HTTPS reverse proxy; set `TRUST_PROXY_SSL_HEADER=True` only if that proxy strips incoming forwarded headers and overwrites the trusted protocol header. `DJANGO_SSL_REDIRECT` defaults to enabled in production. Session/CSRF cookies are HttpOnly, SameSite=Lax, and Secure in production; HSTS is enabled.
+
+The `Dockerfile` builds a non-root Gunicorn image. Supply production environment settings at runtime and mount durable private storage for `private_media`; never map that directory to a public static/media server. TLS termination and the external PostgreSQL service are deployment responsibilities. The local Docker daemon was unavailable during this implementation, so the image was not built here.
+
+## Security and operations notes
+
+- Anonymous API access is limited to flight reads, registration/login, CSRF token bootstrap, and health. All other API access defaults to session authentication.
+- Authenticated resources are selected by `request.user`; booking detail, cancellation, avatar, and pass lookups are owner-scoped. The admin interface and dashboard check Django staff status.
+- Passwords use Django's configured Argon2-first password hashers and password validators. Login/registration use bounded DRF throttles; the production cache is database-backed and shared through PostgreSQL.
+- Search uses allowlisted airport-code/date fields and ORM filters. Reviews are bounded text, serialized as data, and autoescaped in HTML.
+- Avatar uploads are capped at 2 MiB, decoded/verified as JPEG, PNG, or WebP, dimension-bounded, stored privately under random names, and only served to their owner. The old file is retained when validation or storage fails.
+- Boarding passes contain booking data only after owner-scoped lookup; the client cannot select a path or filename. Downloads are attachment responses with `nosniff` and `no-store`.
+- No arbitrary URL import/fetch feature is implemented. No CORS middleware or cross-origin credential policy is enabled.
+- The default Content Security Policy is same-origin and disallows inline code; only Django's staff-only admin path allows inline initialization scripts/styles required by its built-in UI.
+- Audit events record account/session activity, avatar and boarding-pass access, booking transitions, staff dashboard access, and Django-admin changes without recording passwords, cookies, or submitted payloads.
+
+## Checks and tests
+
+```powershell
+python manage.py test
+python manage.py makemigrations --check --dry-run
+python manage.py check
+```
+
+For deployment checks, use production-equivalent environment settings and run `python manage.py check --deploy`. Production PostgreSQL migration/locking behavior and the Docker image require their deployment environment; SQLite-only results are not PostgreSQL certification.
+
+## Workstream ownership
+
+See [`docs/IMPLEMENTATION_OWNERSHIP.md`](docs/IMPLEMENTATION_OWNERSHIP.md) for the preserved Joel / Alna / Abin assignments, shared model/API boundaries, and source read-only rule.

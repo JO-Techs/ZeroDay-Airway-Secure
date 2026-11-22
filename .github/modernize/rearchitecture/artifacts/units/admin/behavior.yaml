@@ -1,0 +1,30 @@
+unit: admin
+side_effects:
+  - source_loc: "src/controllers/admin.controller.js:3"
+    effect: "Display administrative users and bookings."
+    must_preserve: false
+  - source_loc: "src/controllers/admin.controller.js:3"
+    effect: "Log relevant administrative actions through Django audit hooks."
+    must_preserve: true
+branches:
+  - source_loc: "src/middleware/auth.js:9"
+    condition: "server-side staff identity"
+    behavior: "Allow staff-only Django admin/dashboard operations."
+    must_preserve: true
+  - source_loc: "src/middleware/auth.js:9"
+    condition: "nonstaff or unauthenticated"
+    behavior: "Return 401/403 and no data."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/admin.controller.js:11"
+    trigger: "debug route or secret/config reflection"
+    outcome: "Route is absent; no secrets or environment are exposed."
+    contract: "404/403"
+    must_preserve: false
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/admin.controller.js:3"
+    scope: "Read-only dashboard/list operations unless administrative state change defines a transaction."
+    isolation: "database default"
+    must_preserve: false

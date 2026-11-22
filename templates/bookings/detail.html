@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Booking {{ booking.booking_code }} | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="card small-form">
+  <p class="eyebrow">Trip confirmation</p><h1>Booking details</h1>
+  <div class="ticket">
+    <div class="ticket-row"><span>Booking code</span><strong>{{ booking.booking_code }}</strong></div>
+    <div class="ticket-row"><span>Passenger(s)</span><strong>{% for passenger in booking.passengers.all %}{{ passenger.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong></div>
+    <div class="ticket-row"><span>Route</span><strong>{{ booking.flight.origin }} → {{ booking.flight.destination }}</strong></div>
+    <div class="ticket-row"><span>Flight</span><strong>{{ booking.flight.flight_number }}</strong></div>
+    <div class="ticket-row"><span>Status</span><strong>{{ booking.get_status_display }}</strong></div>
+    <div class="ticket-row"><span>Total</span><strong>${{ booking.total_price }}</strong></div>
+  </div>
+  <p><a class="primary-link" href="{% url 'boarding-pass' booking.id %}">Download boarding pass</a></p>
+  {% if booking.status == "CONFIRMED" %}
+    <form method="post" action="{% url 'booking-cancel' booking.id %}">{% csrf_token %}<button type="submit" class="danger">Cancel booking</button></form>
+  {% endif %}
+  <p><a href="{% url 'booking-list' %}">Back to my bookings</a></p>
+</section>
+{% endblock %}

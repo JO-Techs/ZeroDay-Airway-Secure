@@ -1,0 +1,15 @@
+unit: profiles
+bindings:
+  - type: route-declaration
+    name: "GET /"
+    source_loc: "src/routes/profile.routes.js:7"
+    target: "Django own-profile RetrieveAPIView"
+    must_appear_in_target: true
+    notes: "No identifier in the route; request user selects object."
+  - type: route-declaration
+    name: "POST /"
+    source_loc: "src/routes/profile.routes.js:8"
+    target: "Django own-profile UpdateAPIView"
+    must_appear_in_target: true
+    notes: "Use PATCH; require CSRF and strict serializer fields."
+runtime_config: []

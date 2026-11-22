@@ -1,0 +1,21 @@
+unit: authentication
+bindings:
+  - type: route-declaration
+    name: "POST /login"
+    source_loc: "src/routes/auth.routes.js:7"
+    target: "Django login view with DRF SessionAuthentication"
+    must_appear_in_target: true
+    notes: "Unsafe request must satisfy CSRF; session key is rotated."
+  - type: route-declaration
+    name: "POST /register"
+    source_loc: "src/routes/auth.routes.js:9"
+    target: "Django registration API view"
+    must_appear_in_target: true
+    notes: "Password validation and safe hashing are mandatory."
+  - type: filter
+    name: "isLoggedIn"
+    source_loc: "src/middleware/auth.js:1"
+    target: "DRF IsAuthenticated"
+    must_appear_in_target: true
+    notes: "Identity comes from Django server-side session, not a role/user field in request data."
+runtime_config: []

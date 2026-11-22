@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Log in | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="card small-form">
+  <p class="eyebrow">Welcome back</p><h1>Log in</h1>
+  {% if form.non_field_errors %}<div class="error-box" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" class="stacked-form">
+    {% csrf_token %}
+    <label for="{{ form.username.id_for_label }}">Username or email</label>{{ form.username }}
+    {% if form.username.errors %}<div class="field-error">{{ form.username.errors }}</div>{% endif %}
+    <label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}
+    {% if form.password.errors %}<div class="field-error">{{ form.password.errors }}</div>{% endif %}
+    <button type="submit">Log in securely</button>
+  </form>
+  <p>New to ZeroDay Airways? <a href="{% url 'register' %}">Create an account</a>.</p>
+</section>
+{% endblock %}

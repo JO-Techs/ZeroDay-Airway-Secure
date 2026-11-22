@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}My bookings | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="section">
+  <p class="eyebrow">Your journeys</p><h1>My bookings</h1>
+  <div class="booking-list">
+    {% for booking in bookings %}
+      <article class="list-row">
+        <div><h2>{{ booking.booking_code }}</h2><p>{{ booking.flight.origin }} → {{ booking.flight.destination }}</p></div>
+        <div><span class="status-pill">{{ booking.get_status_display }}</span><p>{{ booking.created_at|date:"M j, Y" }}</p></div>
+        <strong>${{ booking.total_price }}</strong><a class="primary-link" href="{% url 'booking-detail' booking.id %}">Open</a>
+      </article>
+    {% empty %}<p>You have no trips booked yet. <a href="{% url 'flight-search' %}">Find a flight</a>.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

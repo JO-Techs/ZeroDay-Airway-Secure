@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Search flights | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="section-head"><div><p class="eyebrow">Explore</p><h1>Search flights</h1></div></div>
+  <form class="search-widget search-light" action="{% url 'flight-search' %}" method="get">
+    <div><label for="origin">From</label><input id="origin" name="origin" value="{{ origin }}" maxlength="3" pattern="[A-Za-z]{3}"></div>
+    <div><label for="destination">To</label><input id="destination" name="destination" value="{{ destination }}" maxlength="3" pattern="[A-Za-z]{3}"></div>
+    <div><label for="date">Departure</label><input id="date" type="date" name="date" value="{{ request.GET.date }}"></div>
+    <button type="submit">Search flights</button>
+  </form>
+  {% if errors %}<div class="error-box" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+  <div class="flight-grid section">
+    {% for flight in flights %}
+      <article class="flight-card">
+        <div class="route-line"><strong>{{ flight.origin }}</strong><span aria-hidden="true">→</span><strong>{{ flight.destination }}</strong></div>
+        <p>{{ flight.flight_number }} · {{ flight.aircraft }}</p>
+        <p>{{ flight.depart_time|date:"D, M j · H:i" }} UTC · {{ flight.seats_available }} seats</p>
+        <div class="card-actions"><strong>${{ flight.price }}</strong><a class="primary-link" href="{% url 'flight-detail' flight.id %}">View details</a></div>
+      </article>
+    {% empty %}
+      {% if not errors %}<p>No matching flights found.</p>{% endif %}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

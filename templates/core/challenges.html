@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}How we protect your trip | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="section">
+  <p class="eyebrow">Built with care</p><h1>Travel with confidence</h1>
+  <p>We use secure sessions, protected state-changing requests, private account files, and owner-scoped bookings to help keep your trip details safe.</p>
+  <div class="challenge-list">
+    <article class="challenge-item"><span class="challenge-id">01</span><div><h2>Account protection</h2><p>Passwords are hashed, sign-in attempts are throttled, and session-changing actions use CSRF protection.</p></div></article>
+    <article class="challenge-item"><span class="challenge-id">02</span><div><h2>Private trip details</h2><p>Bookings and downloadable passes are only available to the account that owns them.</p></div></article>
+    <article class="challenge-item"><span class="challenge-id">03</span><div><h2>Safe file handling</h2><p>Avatar images are validated from their contents, stored with generated names, and served through an access check.</p></div></article>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+unit: reviews
+bindings:
+  - type: route-declaration
+    name: "POST /"
+    source_loc: "src/routes/reviews.routes.js:7"
+    target: "Django flight-review CreateAPIView"
+    must_appear_in_target: true
+    notes: "IsAuthenticated; CSRF; owner and flight set on server."
+runtime_config: []

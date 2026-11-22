@@ -1,0 +1,21 @@
+unit: flights
+bindings:
+  - type: route-declaration
+    name: "GET /"
+    source_loc: "src/routes/flights.routes.js:6"
+    target: "Django FlightListView"
+    must_appear_in_target: true
+    notes: "Target mounts under /api/flights/."
+  - type: route-declaration
+    name: "GET /search"
+    source_loc: "src/routes/flights.routes.js:7"
+    target: "Django FlightSearchView"
+    must_appear_in_target: true
+    notes: "Strict origin/destination query fields; anonymous read is allowed."
+  - type: route-declaration
+    name: "GET /flight/:id"
+    source_loc: "src/routes/flights.routes.js:8"
+    target: "Django FlightDetailView"
+    must_appear_in_target: true
+    notes: "Target path is /api/flights/{id}/."
+runtime_config: []

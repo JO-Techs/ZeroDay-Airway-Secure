@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Operations dashboard | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="section">
+  <p class="eyebrow">Staff only</p><h1>Operations dashboard</h1>
+  <div class="flight-grid">
+    <article class="card"><h2>Flights</h2><p class="price-box">{{ flight_count }}</p></article>
+    <article class="card"><h2>Bookings</h2><p class="price-box">{{ booking_count }}</p></article>
+    <article class="card"><h2>Audit events</h2><p class="price-box">{{ recent_events }}</p></article>
+  </div>
+  <p><a href="/django-admin/">Open Django administration</a></p>
+</section>
+{% endblock %}

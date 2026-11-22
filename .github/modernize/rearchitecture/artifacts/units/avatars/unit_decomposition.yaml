@@ -1,0 +1,7 @@
+unit: avatars
+commit: false
+candidate_splits:
+  - id: "src/controllers/avatar.controller.js:16"
+    drivers: [concern_split, nfr_split]
+    rationale: "Local upload validation and outbound import semantics are different trust boundaries; the target disables the latter entirely."
+    source_slice: {file: src/controllers/avatar.controller.js, lines: [16, 58]}

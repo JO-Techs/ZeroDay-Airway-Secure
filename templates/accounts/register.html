@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Create account | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="card small-form">
+  <p class="eyebrow">Join us</p><h1>Create your account</h1>
+  {% if form.non_field_errors %}<div class="error-box" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" class="stacked-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+    {% endfor %}
+    <p class="helper">Use a unique password with at least 12 characters.</p>
+    <button type="submit">Create account</button>
+  </form>
+  <p>Already registered? <a href="{% url 'login' %}">Log in</a>.</p>
+</section>
+{% endblock %}

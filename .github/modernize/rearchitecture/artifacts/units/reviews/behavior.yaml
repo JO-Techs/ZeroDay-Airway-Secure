@@ -1,0 +1,27 @@
+unit: reviews
+side_effects:
+  - source_loc: "src/controllers/reviews.controller.js:3"
+    effect: "Create a review owned by request.user for a flight."
+    must_preserve: true
+branches:
+  - source_loc: "src/controllers/reviews.controller.js:3"
+    condition: "rating and text pass strict validation"
+    behavior: "Persist review for the flight."
+    must_preserve: true
+  - source_loc: "src/controllers/reviews.controller.js:3"
+    condition: "text/rating is invalid"
+    behavior: "Return field-specific 400 and no write."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/reviews.controller.js:3"
+    trigger: "invalid review input"
+    outcome: "JSON 400"
+    contract: "400 {field: [errors]}"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/reviews.controller.js:3"
+    scope: "One review insert transaction."
+    isolation: "database default"
+    must_preserve: true

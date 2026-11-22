@@ -1,0 +1,7 @@
+unit: authentication
+commit: false
+candidate_splits:
+  - id: "src/controllers/auth.controller.js:3"
+    drivers: [concern_split, nfr_split]
+    rationale: "Registration validation and login abuse/throttling are independent security concerns with distinct test surfaces."
+    source_slice: {file: src/controllers/auth.controller.js, lines: [3, 47]}

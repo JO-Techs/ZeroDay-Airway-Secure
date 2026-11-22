@@ -1,0 +1,27 @@
+unit: profiles
+side_effects:
+  - source_loc: "src/controllers/profile.controller.js:13"
+    effect: "Update only the authenticated user's mutable profile fields."
+    must_preserve: true
+branches:
+  - source_loc: "src/controllers/profile.controller.js:4"
+    condition: "profile requested by authenticated owner"
+    behavior: "Return own profile."
+    must_preserve: true
+  - source_loc: "src/controllers/profile.controller.js:13"
+    condition: "validated profile fields supplied"
+    behavior: "Apply update atomically."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/profile.controller.js:4"
+    trigger: "unauthenticated"
+    outcome: "401 JSON"
+    contract: "401"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/profile.controller.js:13"
+    scope: "One profile update transaction."
+    isolation: "database default"
+    must_preserve: true

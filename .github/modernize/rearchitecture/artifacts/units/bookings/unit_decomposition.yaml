@@ -1,0 +1,7 @@
+unit: bookings
+commit: false
+candidate_splits:
+  - id: "src/controllers/bookings.controller.js:14"
+    drivers: [data_ownership_split, nfr_split]
+    rationale: "Booking creation, retrieval, and cancellation have distinct authorization and transaction requirements."
+    source_slice: {file: src/controllers/bookings.controller.js, lines: [14, 87]}

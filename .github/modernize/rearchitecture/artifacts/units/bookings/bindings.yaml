@@ -1,0 +1,21 @@
+unit: bookings
+bindings:
+  - type: route-declaration
+    name: "POST /"
+    source_loc: "src/routes/bookings.routes.js:7"
+    target: "Django owned booking CreateAPIView"
+    must_appear_in_target: true
+    notes: "IsAuthenticated; CSRF; owner set by request.user."
+  - type: route-declaration
+    name: "GET /:id"
+    source_loc: "src/routes/bookings.routes.js:9"
+    target: "Django object-level permission RetrieveAPIView"
+    must_appear_in_target: true
+    notes: "Current implementation lacks server-side ownership check; target must not copy that behavior."
+  - type: route-declaration
+    name: "POST /:id/cancel"
+    source_loc: "src/routes/bookings.routes.js:10"
+    target: "Django atomic cancel action"
+    must_appear_in_target: true
+    notes: "CSRF and object owner checks are mandatory."
+runtime_config: []

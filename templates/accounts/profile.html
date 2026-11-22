@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Your profile | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="card small-form">
+  <p class="eyebrow">Your account</p><h1>Profile</h1>
+  <div class="profile-header">
+    {% if avatar_exists %}<img src="{% url 'avatar-download' %}" alt="Your profile avatar" class="avatar">{% else %}<div class="avatar avatar-placeholder" aria-hidden="true">ZA</div>{% endif %}
+    <div><h2>{{ request.user.username }}</h2><p>{{ request.user.email }}</p></div>
+  </div>
+  {% if form.non_field_errors %}<div class="error-box" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" class="stacked-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+    {% endfor %}
+    <button type="submit">Save profile</button>
+  </form>
+  <form action="{% url 'avatar-upload' %}" method="post" enctype="multipart/form-data" class="stacked-form">
+    {% csrf_token %}
+    <label for="image">Upload an avatar (JPEG, PNG, or WebP; up to 2 MiB)</label>
+    <input id="image" type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+    {% if upload_error %}<p class="error-box" role="alert">{{ upload_error }}</p>{% endif %}
+    <button type="submit">Upload avatar</button>
+  </form>
+</section>
+{% endblock %}

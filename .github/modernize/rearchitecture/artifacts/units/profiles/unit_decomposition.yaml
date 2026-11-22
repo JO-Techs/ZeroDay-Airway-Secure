@@ -1,0 +1,7 @@
+unit: profiles
+commit: false
+candidate_splits:
+  - id: "src/controllers/profile.controller.js:13"
+    drivers: [concern_split]
+    rationale: "Profile reads and mutable profile updates have different serializer and permission contracts."
+    source_slice: {file: src/controllers/profile.controller.js, lines: [4, 20]}

@@ -1,0 +1,15 @@
+unit: avatars
+bindings:
+  - type: route-declaration
+    name: "POST /upload"
+    source_loc: "src/routes/avatar.routes.js:16"
+    target: "Django multipart AvatarUploadView"
+    must_appear_in_target: true
+    notes: "Target route is /api/avatar/; Multer-style public storage is prohibited."
+  - type: route-declaration
+    name: "POST /import"
+    source_loc: "src/routes/avatar.routes.js:17"
+    target: "No route"
+    must_appear_in_target: false
+    notes: "Arbitrary outbound URL import is disabled; no outbound-import route is added."
+runtime_config: []

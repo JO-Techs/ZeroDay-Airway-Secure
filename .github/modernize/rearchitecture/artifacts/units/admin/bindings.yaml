@@ -1,0 +1,21 @@
+unit: admin
+bindings:
+  - type: filter
+    name: "isAdmin"
+    source_loc: "src/middleware/auth.js:9"
+    target: "Django is_staff and DRF IsAdminUser"
+    must_appear_in_target: true
+    notes: "Role is revalidated from Django server state, never from session client data."
+  - type: route-declaration
+    name: "GET /"
+    source_loc: "src/routes/admin.routes.js:7"
+    target: "Django staff-only admin dashboard"
+    must_appear_in_target: true
+    notes: "No debug route; audit relevant actions."
+  - type: route-declaration
+    name: "GET /debug"
+    source_loc: "src/routes/admin.routes.js:8"
+    target: "No route"
+    must_appear_in_target: false
+    notes: "Must not reproduce environment/session/header reflection."
+runtime_config: []

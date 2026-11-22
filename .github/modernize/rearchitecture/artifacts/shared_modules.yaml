@@ -1,0 +1,27 @@
+modules:
+  - name: mongo-db
+    kind: store
+    source_loc: "src/config/db.js:1"
+    used_by_units: [flights, authentication, bookings, profiles, reviews, avatars, admin]
+    fields:
+      - name: connect
+        type: "async function(): MongoDB"
+      - name: getDb
+        type: "function(): MongoDB"
+    god_class: false
+    split_candidate: false
+    migration_strategy: split
+    notes: "Target uses Django ORM and migrations; do not copy Mongo APIs or ObjectId assumptions."
+  - name: auth-middleware
+    kind: mixin
+    source_loc: "src/middleware/auth.js:1"
+    used_by_units: [authentication, bookings, profiles, reviews, avatars, admin]
+    fields:
+      - name: isLoggedIn
+        type: "Express middleware"
+      - name: isAdmin
+        type: "Express middleware"
+    god_class: false
+    split_candidate: false
+    migration_strategy: extract
+    notes: "Target equivalent is Django permissions plus DRF IsAuthenticated/IsAdminUser/object-level checks."

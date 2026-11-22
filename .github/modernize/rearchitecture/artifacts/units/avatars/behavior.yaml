@@ -1,0 +1,27 @@
+unit: avatars
+side_effects:
+  - source_loc: "src/controllers/avatar.controller.js:16"
+    effect: "Replace authenticated user's avatar with a server-generated safe file name."
+    must_preserve: true
+branches:
+  - source_loc: "src/controllers/avatar.controller.js:16"
+    condition: "upload passes allowlist, size, and image validation"
+    behavior: "Store and attach avatar to request.user."
+    must_preserve: true
+  - source_loc: "src/controllers/avatar.controller.js:16"
+    condition: "upload fails validation"
+    behavior: "Reject 400 and retain previous avatar."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/avatar.controller.js:16"
+    trigger: "invalid type, size, or image content"
+    outcome: "JSON 400"
+    contract: "400 {avatar: [errors]}"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/avatar.controller.js:16"
+    scope: "Avatar record update is separate from file storage; target must avoid orphaning or point to unsafe data."
+    isolation: "database default"
+    must_preserve: false

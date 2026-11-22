@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ flight.flight_number }} details | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="detail-card">
+  <div class="detail-top">
+    <div><p class="eyebrow">Flight details</p><h1>{{ flight.flight_number }}</h1></div>
+    <div class="price-tag">${{ flight.price }}</div>
+  </div>
+  <div class="flight-meta">
+    <div><strong>Route:</strong> {{ flight.origin }} → {{ flight.destination }}</div>
+    <div><strong>Departure:</strong> {{ flight.depart_time|date:"M j, Y · H:i" }} UTC</div>
+    <div><strong>Arrival:</strong> {{ flight.arrive_time|date:"M j, Y · H:i" }} UTC</div>
+    <div><strong>Aircraft:</strong> {{ flight.aircraft }}</div>
+    <div><strong>Seats available:</strong> {{ flight.seats_available }}</div>
+  </div>
+  {% if request.user.is_authenticated and flight.seats_available %}
+    <form action="{% url 'booking-create' flight.id %}" method="post" class="booking-inline">
+      {% csrf_token %}
+      <label for="passenger_name">Passenger name</label>
+      <input id="passenger_name" name="passenger_name" minlength="2" maxlength="100" required>
+      <button type="submit">Book this flight</button>
+    </form>
+  {% elif not request.user.is_authenticated %}
+    <p><a class="primary-link" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in to book this flight</a></p>
+  {% else %}<p>This flight is fully booked.</p>{% endif %}
+  <section class="section">
+    <h2>Traveler reviews</h2>
+    <div class="review-list">
+      {% for review in reviews %}
+        <article class="review-card"><div class="review-head"><strong>{{ review.owner.username }}</strong><span>{{ review.rating }}/5</span></div><p class="review-body">{{ review.text|linebreaksbr }}</p></article>
+      {% empty %}<p>No reviews yet.</p>{% endfor %}
+    </div>
+    {% if review_error %}<p class="error-box" role="alert">{{ review_error }}</p>{% endif %}
+    {% if request.user.is_authenticated %}
+      <form action="{% url 'review-create' flight.id %}" method="post" class="review-form">
+        {% csrf_token %}
+        <label for="rating">Rating</label><select id="rating" name="rating" required><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select>
+        <label for="text">Review</label><textarea id="text" name="text" rows="4" maxlength="1000" required></textarea>
+        <button type="submit">Post review</button>
+      </form>
+    {% else %}<p><a href="{% url 'login' %}">Log in to write a review.</a></p>{% endif %}
+  </section>
+</section>
+{% endblock %}

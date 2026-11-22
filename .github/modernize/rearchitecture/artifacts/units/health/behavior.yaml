@@ -1,0 +1,20 @@
+unit: health
+side_effects: []
+branches:
+  - source_loc: "src/server.js:52"
+    condition: "process is reachable"
+    behavior: "Return a secret-free health status."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/server.js:52"
+    trigger: "health/dependency check failure"
+    outcome: "JSON unhealthy status without secrets"
+    contract: "503"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/server.js:52"
+    scope: "Read-only health response."
+    isolation: "not applicable"
+    must_preserve: false

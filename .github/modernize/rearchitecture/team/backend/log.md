@@ -1,0 +1,7 @@
+## [t10] Implemented secure Django web/API application
+- Codebase/domain discoveries: target was initially a README-only app repository with architecture artifacts; the reference UI has a simple navy/gold flight-search design that could be reused safely through its stylesheet and logo only.
+- Non-obvious behavior: DRF session authentication does not by itself protect anonymous login/registration endpoints from CSRF, so those API views also use explicit CSRF protection and a token bootstrap endpoint.
+- Wrong assumption and correction: Django's built-in user admin requires explicit user permissions even for an `is_staff` operator; admin form rendering was tested with a superuser while the operational API dashboard remains available to staff.
+- Techniques/patterns: share domain services between HTML and API views; derive booking ownership from the authenticated session; use a conditional `F()` seat decrement within an atomic transaction; verify avatar bytes before writing and defer old-file deletion until commit.
+- Verification: 17 Django tests passed; migration/check/static/dependency checks passed; live HTTP probe passed. PostgreSQL/Docker/browser limitations are recorded in `artifacts/t10-backend.md`.
+- Learnings consumed: [architect/django-rest-rewrite-boundaries, security/security-boundary-review-criteria, dba/sqlite-postgresql-django-migrations, teamlead/api-only-django-security-tests, teamlead/constitution-owner-boundaries]

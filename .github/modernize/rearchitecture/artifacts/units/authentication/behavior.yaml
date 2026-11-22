@@ -1,0 +1,35 @@
+unit: authentication
+side_effects:
+  - source_loc: "src/controllers/auth.controller.js:24"
+    effect: "Create or rotate server-side authenticated session."
+    must_preserve: true
+  - source_loc: "src/controllers/auth.controller.js:49"
+    effect: "Destroy server-side session."
+    must_preserve: true
+branches:
+  - source_loc: "src/controllers/auth.controller.js:24"
+    condition: "valid account credentials"
+    behavior: "Authenticate and rotate session key."
+    must_preserve: true
+  - source_loc: "src/controllers/auth.controller.js:24"
+    condition: "invalid credentials"
+    behavior: "Return uniform invalid-credentials 400/401 response without account enumeration."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/auth.controller.js:3"
+    trigger: "duplicate or invalid account fields"
+    outcome: "JSON field errors"
+    contract: "400 {field: [errors]}"
+    must_preserve: true
+  - source_loc: "src/controllers/auth.controller.js:24"
+    trigger: "throttled login"
+    outcome: "rate-limit response"
+    contract: "429"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/auth.controller.js:3"
+    scope: "Registration and password setup in one database transaction."
+    isolation: "database default"
+    must_preserve: true

@@ -1,0 +1,189 @@
+units:
+  - name: flights
+    trigger: api
+    trigger_detail: "GET /api/flights/, GET /api/flights/search/, GET /api/flights/{id}/"
+    source_anchors:
+      - path: src/routes/flights.routes.js
+        line: 6
+      - path: src/controllers/flights.controller.js
+        line: 5
+    exported_signature:
+      - method: "flight-list FlightController.home(req,res)"
+        source_loc: "src/controllers/flights.controller.js:5"
+        stability: may_change
+      - method: "flight-detail FlightController.detail(req,res)"
+        source_loc: "src/controllers/flights.controller.js:30"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+  - name: authentication
+    trigger: api
+    trigger_detail: "POST /api/auth/register/, POST /api/auth/login/, POST /api/auth/logout/"
+    source_anchors:
+      - path: src/routes/auth.routes.js
+        line: 6
+      - path: src/controllers/auth.controller.js
+        line: 3
+    exported_signature:
+      - method: "session-auth AuthController.login(req,res)"
+        source_loc: "src/controllers/auth.controller.js:24"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+      - module: auth-middleware
+        used_fields: [isLoggedIn]
+  - name: bookings
+    trigger: api
+    trigger_detail: "POST /api/bookings/, GET /api/bookings/, GET /api/bookings/{id}/, POST /api/bookings/{id}/cancel/"
+    source_anchors:
+      - path: src/routes/bookings.routes.js
+        line: 7
+      - path: src/controllers/bookings.controller.js
+        line: 14
+    exported_signature:
+      - method: "owned-bookings BookingController.mine(req,res)"
+        source_loc: "src/controllers/bookings.controller.js:48"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: authentication
+        via: "authenticated request session"
+      - unit: flights
+        via: "flight lookup by identifier"
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+      - module: auth-middleware
+        used_fields: [isLoggedIn]
+  - name: profiles
+    trigger: api
+    trigger_detail: "GET /api/profile/, PATCH /api/profile/"
+    source_anchors:
+      - path: src/routes/profile.routes.js
+        line: 7
+      - path: src/controllers/profile.controller.js
+        line: 4
+    exported_signature:
+      - method: "profile ProfileController.get(req,res)"
+        source_loc: "src/controllers/profile.controller.js:4"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: authentication
+        via: "authenticated request session"
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+      - module: auth-middleware
+        used_fields: [isLoggedIn]
+  - name: reviews
+    trigger: api
+    trigger_detail: "POST /api/flights/{id}/reviews/"
+    source_anchors:
+      - path: src/routes/reviews.routes.js
+        line: 7
+      - path: src/controllers/reviews.controller.js
+        line: 3
+    exported_signature:
+      - method: "review ReviewController.post(req,res)"
+        source_loc: "src/controllers/reviews.controller.js:3"
+        stability: may_change
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: authentication
+        via: "authenticated request session"
+      - unit: flights
+        via: "flight identifier"
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+      - module: auth-middleware
+        used_fields: [isLoggedIn]
+  - name: avatars
+    trigger: api
+    trigger_detail: "POST /api/avatar/, GET /api/avatar/{user_id}/"
+    source_anchors:
+      - path: src/routes/avatar.routes.js
+        line: 16
+      - path: src/controllers/avatar.controller.js
+        line: 16
+    exported_signature:
+      - method: "avatar-upload AvatarController.upload(req,res)"
+        source_loc: "src/controllers/avatar.controller.js:16"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: authentication
+        via: "authenticated request session"
+      - unit: profiles
+        via: "profile avatar field"
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+      - module: auth-middleware
+        used_fields: [isLoggedIn]
+  - name: boarding-pass
+    trigger: api
+    trigger_detail: "GET /api/boarding-pass/{booking_id}/"
+    source_anchors:
+      - path: src/routes/boardingpass.routes.js
+        line: 6
+      - path: src/controllers/boardingpass.controller.js
+        line: 3
+    exported_signature:
+      - method: "boarding-pass download(req,res)"
+        source_loc: "src/controllers/boardingpass.controller.js:3"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: authentication
+        via: "authenticated request session"
+      - unit: bookings
+        via: "booking ownership lookup"
+    shared_refs: []
+  - name: admin
+    trigger: api
+    trigger_detail: "GET /api/admin/dashboard/, administrative Django actions"
+    source_anchors:
+      - path: src/routes/admin.routes.js
+        line: 7
+      - path: src/controllers/admin.controller.js
+        line: 3
+      - path: src/middleware/auth.js
+        line: 9
+    exported_signature:
+      - method: "admin-dashboard AdminController.dashboard(req,res)"
+        source_loc: "src/controllers/admin.controller.js:3"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: authentication
+        via: "staff identity and server-side role"
+      - unit: bookings
+        via: "administrative booking visibility"
+      - unit: profiles
+        via: "administrative user visibility"
+    shared_refs:
+      - module: mongo-db
+        used_fields: [getDb]
+      - module: auth-middleware
+        used_fields: [isAdmin, isLoggedIn]
+  - name: health
+    trigger: api
+    trigger_detail: "GET /api/health/"
+    source_anchors:
+      - path: src/server.js
+        line: 52
+    exported_signature:
+      - method: "health Health.check(req,res)"
+        source_loc: "src/server.js:52"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs: []

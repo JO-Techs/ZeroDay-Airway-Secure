@@ -1,0 +1,7 @@
+unit: reviews
+commit: false
+candidate_splits:
+  - id: "src/controllers/reviews.controller.js:3"
+    drivers: [concern_split]
+    rationale: "Rating validation and text safety are independent boundaries within one create operation."
+    source_slice: {file: src/controllers/reviews.controller.js, lines: [3, 20]}

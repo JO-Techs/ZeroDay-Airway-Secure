@@ -1,0 +1,43 @@
+flows:
+  - name: authenticated-session
+    medium: session
+    key: request.user
+    writer:
+      unit: authentication
+      source_loc: "src/controllers/auth.controller.js:24"
+    reader:
+      unit: bookings
+      source_loc: "src/controllers/bookings.controller.js:48"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "Django session login sets request.user; logout invalidates session; unsafe requests require CSRF."
+    notes: "Target must not trust a session role field or client-supplied user identifier."
+  - name: profile-avatar-link
+    medium: database
+    key: User.avatar
+    writer:
+      unit: avatars
+      source_loc: "src/controllers/avatar.controller.js:16"
+    reader:
+      unit: profiles
+      source_loc: "src/controllers/profile.controller.js:4"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "Successful authorized avatar replacement updates the same profile record and no other user's record."
+    notes: "Storage filename is server-generated; avatar URL is not a public arbitrary path."
+  - name: booking-boarding-pass
+    medium: database
+    key: Booking.owner_id
+    writer:
+      unit: bookings
+      source_loc: "src/controllers/bookings.controller.js:14"
+    reader:
+      unit: boarding-pass
+      source_loc: "src/controllers/boardingpass.controller.js:3"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "Only the booking owner or designated staff may retrieve the generated pass."
+    notes: "Ownership is enforced on the server from request.user and persists with the booking."

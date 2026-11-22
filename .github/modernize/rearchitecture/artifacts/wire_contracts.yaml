@@ -1,0 +1,200 @@
+contracts:
+  - name: flight-list
+    unit: flights
+    type: rest
+    stability: may_change
+    source_loc: "src/controllers/flights.controller.js:5"
+    contract:
+      method: "GET"
+      path: "/api/flights/"
+      request: "none"
+      response: "array of flight summaries"
+      error: "500 JSON problem detail; 404 for unknown detail"
+      auth: "anonymous allowed"
+    target_contract:
+      method: "GET /api/flights/"
+      notes: "DRF ListAPIView; stable JSON fields, pagination optional but must be documented."
+    semantic_divergence:
+      - field: flight identifier
+        issue: "Mongo ObjectId identifiers become target database integer or UUID identifiers; URLs must not expose implementation assumptions."
+        source_loc: "src/controllers/flights.controller.js:30"
+  - name: flight-search
+    unit: flights
+    type: rest
+    stability: may_change
+    source_loc: "src/controllers/flights.controller.js:15"
+    contract:
+      method: "GET"
+      path: "/api/flights/search/?from=&to="
+      request: "from/to query parameters"
+      response: "matching flight summaries"
+      error: "400 for invalid/unsafe query; 500 for storage failure"
+      auth: "anonymous allowed"
+    target_contract:
+      method: "GET /api/flights/search/?origin=&destination="
+      notes: "Strict query serialization; bounded lengths and allowlisted airport-code format."
+  - name: flight-detail
+    unit: flights
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/flights.controller.js:30"
+    contract:
+      method: "GET"
+      path: "/api/flights/{id}"
+      request: "path identifier"
+      response: "flight plus reviews"
+      error: "404 if flight absent"
+      auth: "anonymous allowed"
+    target_contract:
+      method: "GET /api/flights/{id}/"
+      notes: "DRF RetrieveAPIView or viewset with nested safe review representation."
+  - name: register
+    unit: authentication
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/auth.controller.js:3"
+    contract:
+      method: "POST"
+      path: "/auth/register"
+      request: "username, email, password"
+      response: "redirect to login on success"
+      error: "400 missing fields"
+      auth: "anonymous"
+    target_contract:
+      method: "POST /api/auth/register/"
+      notes: "Strict registration serializer; password cannot be serialized back; CSRF-protected."
+  - name: login-session
+    unit: authentication
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/auth.controller.js:24"
+    contract:
+      method: "POST"
+      path: "/auth/login"
+      request: "username-or-email, password"
+      response: "set session and redirect"
+      error: "invalid credential response"
+      auth: "anonymous"
+    target_contract:
+      method: "POST /api/auth/login/"
+      notes: "Django authenticate; rotate session key; SessionAuthentication enforces CSRF; uniform login error."
+  - name: logout
+    unit: authentication
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/auth.controller.js:49"
+    contract:
+      method: "GET"
+      path: "/auth/logout"
+      request: "none"
+      response: "destroy session"
+      error: "none"
+      auth: "session"
+    target_contract:
+      method: "POST /api/auth/logout/"
+      notes: "Logout is unsafe and therefore POST; CSRF-protected and session invalidated."
+  - name: bookings
+    unit: bookings
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/bookings.controller.js:14"
+    contract:
+      method: "POST/GET/POST"
+      path: "/api/bookings/, /api/bookings/{id}/, /api/bookings/{id}/cancel/"
+      request: "flight and passenger data; booking identifier"
+      response: "owned booking representation"
+      error: "401 unauthenticated; 403 cross-owner; 404 absent"
+      auth: "session required"
+    target_contract:
+      method: "POST /api/bookings/; GET /api/bookings/{id}/; POST /api/bookings/{id}/cancel/"
+      notes: "Owner is request.user; cross-object access is denied or not disclosed; cancel atomic and CSRF-protected."
+  - name: profile
+    unit: profiles
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/profile.controller.js:4"
+    contract:
+      method: "GET/PATCH"
+      path: "/api/profile/"
+      request: "bounded email and username fields"
+      response: "own profile"
+      error: "401 unauthenticated"
+      auth: "session required"
+    target_contract:
+      method: "GET/PATCH /api/profile/"
+      notes: "Current request user only; immutable fields excluded; unsafe methods CSRF-protected."
+  - name: review-create
+    unit: reviews
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/reviews.controller.js:3"
+    contract:
+      method: "POST"
+      path: "/api/flights/{id}/reviews/"
+      request: "rating and text"
+      response: "created review"
+      error: "400 invalid text/rating; 401 unauthenticated"
+      auth: "session required"
+    target_contract:
+      method: "POST /api/flights/{id}/reviews/"
+      notes: "Strict integer rating, bounded plain-text body, server sets owner and flight."
+  - name: avatar
+    unit: avatars
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/avatar.controller.js:16"
+    contract:
+      method: "POST/GET"
+      path: "/api/avatar/, /api/avatar/{user_id}/"
+      request: "multipart image"
+      response: "avatar metadata or authorized image"
+      error: "400 invalid upload; 403 cross-owner; 404 absent"
+      auth: "session required"
+    target_contract:
+      method: "POST /api/avatar/; GET /api/avatar/{user_id}/"
+      notes: "Allowlisted content type and bytes, size limit, generated storage name, private/authorized file serving."
+  - name: boarding-pass
+    unit: boarding-pass
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/boardingpass.controller.js:3"
+    contract:
+      method: "GET"
+      path: "/api/boarding-pass/{booking_id}/"
+      request: "booking identifier"
+      response: "authorized pass file"
+      error: "403 cross-owner; 404 absent"
+      auth: "session required"
+    target_contract:
+      method: "GET /api/boarding-pass/{booking_id}/"
+      notes: "Resolve by booking ID and owner, never by user-supplied file path."
+  - name: admin
+    unit: admin
+    type: rest
+    stability: must_preserve
+    source_loc: "src/controllers/admin.controller.js:3"
+    contract:
+      method: "GET"
+      path: "/api/admin/dashboard/"
+      request: "none"
+      response: "staff-only summary"
+      error: "403 for nonstaff"
+      auth: "Django staff session"
+    target_contract:
+      method: "GET /api/admin/dashboard/"
+      notes: "Staff-only permission, no debug route or secret reflection."
+  - name: health
+    unit: health
+    type: rest
+    stability: frozen
+    source_loc: "src/server.js:52"
+    contract:
+      method: "GET"
+      path: "/healthz"
+      request: "none"
+      response: '{"ok":true}'
+      error: "HTTP 500 if process unhealthy"
+      auth: "anonymous"
+    target_contract:
+      method: "GET /api/health/"
+      notes: "Health response is secret-free; detailed readiness may be protected."

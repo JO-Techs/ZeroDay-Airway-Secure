@@ -1,0 +1,7 @@
+unit: boarding-pass
+commit: false
+candidate_splits:
+  - id: "src/controllers/boardingpass.controller.js:3"
+    drivers: [data_ownership_split, nfr_split]
+    rationale: "Pass resolution and safe file delivery are separate concerns, and the latter must not accept paths."
+    source_slice: {file: src/controllers/boardingpass.controller.js, lines: [3, 8]}

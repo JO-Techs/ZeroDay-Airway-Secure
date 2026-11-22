@@ -1,0 +1,21 @@
+user_intent:
+  raw_request: "Implement a secure Django REST Framework version in a separate target repository."
+  inferred_acceptance:
+    - "Fresh DRF JSON API implements major flight, account, booking, profile, review, avatar, boarding-pass, admin, and health capabilities."
+    - "Session and CSRF authentication are enforced; SQLite is local and PostgreSQL is production."
+    - "Security controls are implemented and targeted by tests."
+  cleanup_required: true
+strategy: full_rewrite
+runtime_reachable: []
+must_rewrite:
+  - path: config/
+    reason: "Fresh Django/DRF settings and environment-specific database/auth configuration are the target runtime entry."
+  - path: api/
+    reason: "Domain routes, serializers, permissions, and views implement the externally reachable DRF API."
+  - path: manage.py
+    reason: "Fresh Django runtime entrypoint."
+copy_as_is: []
+legacy_allowed_to_remain: []
+defer_cleanup: []
+full_rewrite_reason: "The request requires a separate secure Django application and explicitly forbids editing or reproducing the vulnerable source repository; partial coexistence would leave legacy runtime paths in scope."
+implementation_rule: "Implementation scope is this must_rewrite contract. Source_anchors prove reference behavior only and are not rewrite targets."

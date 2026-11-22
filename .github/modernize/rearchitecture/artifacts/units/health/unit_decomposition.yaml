@@ -1,0 +1,7 @@
+unit: health
+commit: false
+candidate_splits:
+  - id: "src/server.js:52"
+    drivers: [concern_split]
+    rationale: "Liveness and optional protected readiness are independent operational contracts."
+    source_slice: {file: src/server.js, lines: [52, 54]}

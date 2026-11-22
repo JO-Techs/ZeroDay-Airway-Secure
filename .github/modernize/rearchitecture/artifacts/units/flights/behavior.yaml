@@ -1,0 +1,33 @@
+unit: flights
+side_effects: []
+branches:
+  - source_loc: "src/controllers/flights.controller.js:30"
+    condition: "flight identifier resolves to a flight"
+    behavior: "Return flight detail and associated review records; otherwise return 404."
+    must_preserve: true
+  - source_loc: "src/controllers/flights.controller.js:15"
+    condition: "origin/destination query values are supplied"
+    behavior: "Return matching flights using bounded, validated target serialization rather than raw database patterns."
+    must_preserve: true
+  - source_loc: "src/controllers/flights.controller.js:15"
+    condition: "query input is malformed or unsafe"
+    behavior: "Return 400 through the DRF validation contract."
+    must_preserve: false
+error_paths:
+  - source_loc: "src/controllers/flights.controller.js:30"
+    trigger: "unknown flight identifier"
+    outcome: "JSON 404 response"
+    contract: "404 {detail}"
+    must_preserve: true
+  - source_loc: "src/controllers/flights.controller.js:15"
+    trigger: "invalid search parameters"
+    outcome: "field-specific JSON 400 response"
+    contract: "400 {field: [errors]}"
+    must_preserve: true
+concurrency:
+  model: event-loop
+  tx_boundary:
+    source_loc: "src/controllers/flights.controller.js:30"
+    scope: "Read-only flight/detail/review retrieval; no source transaction."
+    isolation: "database default"
+    must_preserve: false

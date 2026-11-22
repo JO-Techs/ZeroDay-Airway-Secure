@@ -1,0 +1,7 @@
+unit: admin
+commit: false
+candidate_splits:
+  - id: "src/controllers/admin.controller.js:3"
+    drivers: [concern_split, nfr_split]
+    rationale: "Admin read access and audit/state-change operations have distinct permissions and test boundaries."
+    source_slice: {file: src/controllers/admin.controller.js, lines: [3, 20]}

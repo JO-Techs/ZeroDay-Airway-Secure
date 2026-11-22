@@ -1,0 +1,9 @@
+unit: boarding-pass
+bindings:
+  - type: route-declaration
+    name: "GET /"
+    source_loc: "src/routes/boardingpass.routes.js:6"
+    target: "Django booking-owned pass view"
+    must_appear_in_target: true
+    notes: "Target path is /api/boarding-pass/{booking_id}/; no file-name query parameter."
+runtime_config: []

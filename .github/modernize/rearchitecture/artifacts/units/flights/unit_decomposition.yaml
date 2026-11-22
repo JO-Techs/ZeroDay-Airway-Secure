@@ -1,0 +1,7 @@
+unit: flights
+commit: false
+candidate_splits:
+  - id: "src/controllers/flights.controller.js:15"
+    drivers: [concern_split]
+    rationale: "Search validation and flight retrieval have different trust boundaries and may be implemented as separate view/serializer responsibilities."
+    source_slice: {file: src/controllers/flights.controller.js, lines: [15, 28]}

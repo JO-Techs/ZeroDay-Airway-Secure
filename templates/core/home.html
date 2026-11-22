@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Find your next journey | ZeroDay Airways{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Fast fares. Clear skies.</p>
+    <h1>Book smarter routes across the globe.</h1>
+    <p>Discover direct journeys between the places you want to go, with a clear and simple booking experience.</p>
+    <form class="search-widget" action="{% url 'flight-search' %}" method="get">
+      <div><label for="origin">From</label><input id="origin" name="origin" value="JFK" maxlength="3" pattern="[A-Za-z]{3}" required></div>
+      <div><label for="destination">To</label><input id="destination" name="destination" value="LHR" maxlength="3" pattern="[A-Za-z]{3}" required></div>
+      <div><label for="date">Departure</label><input id="date" type="date" name="date"></div>
+      <button type="submit">Search flights</button>
+    </form>
+  </div>
+  <div class="hero-panel"><div class="mini-card"><span>Plan your next trip</span><strong>Explore new routes</strong><p>Browse live availability and see clear fares before you book.</p></div></div>
+</section>
+<section class="section">
+  <div class="section-head"><h2>Featured flights</h2><a href="{% url 'flight-search' %}">Browse flights</a></div>
+  <div class="flight-grid">
+    {% for flight in flights %}
+      <article class="flight-card">
+        <div class="route-line"><strong>{{ flight.origin }}</strong><span aria-hidden="true">→</span><strong>{{ flight.destination }}</strong></div>
+        <p>{{ flight.flight_number }} · {{ flight.aircraft }}</p>
+        <p>{{ flight.depart_time|date:"D, M j · H:i" }} UTC</p>
+        <div class="card-actions"><strong>${{ flight.price }}</strong><a class="primary-link" href="{% url 'flight-detail' flight.id %}">View flight</a></div>
+      </article>
+    {% empty %}
+      <p>No upcoming flights are available right now. Please check back soon.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+unit: bookings
+side_effects:
+  - source_loc: "src/controllers/bookings.controller.js:14"
+    effect: "Create a booking for the authenticated owner after a flight is found."
+    must_preserve: true
+  - source_loc: "src/controllers/bookings.controller.js:79"
+    effect: "Atomically cancel an owned confirmed booking."
+    must_preserve: true
+branches:
+  - source_loc: "src/controllers/bookings.controller.js:48"
+    condition: "booking belongs to request.user"
+    behavior: "Return booking and flight detail."
+    must_preserve: true
+  - source_loc: "src/controllers/bookings.controller.js:48"
+    condition: "booking does not belong to request.user"
+    behavior: "Return 403 or nondisclosing 404."
+    must_preserve: true
+  - source_loc: "src/controllers/bookings.controller.js:79"
+    condition: "cancel target is not owned or not cancellable"
+    behavior: "Reject with 403/409 and make no state change."
+    must_preserve: true
+error_paths:
+  - source_loc: "src/controllers/bookings.controller.js:14"
+    trigger: "unknown flight"
+    outcome: "JSON 404"
+    contract: "404 {detail}"
+    must_preserve: true
+  - source_loc: "src/controllers/bookings.controller.js:48"
+    trigger: "unauthenticated or cross-owner access"
+    outcome: "401 or 403/404"
+    contract: "401/403/404"
+    must_preserve: true
+concurrency:
+  model: coroutine
+  tx_boundary:
+    source_loc: "src/controllers/bookings.controller.js:14"
+    scope: "Booking creation and seat/status updates must be atomic."
+    isolation: "database default"
+    must_preserve: true
