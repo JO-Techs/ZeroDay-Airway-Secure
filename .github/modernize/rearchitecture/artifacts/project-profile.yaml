@@ -1,0 +1,40 @@
+﻿project:
+  scope_path: "."
+  loc: 0
+  languages: []
+  git: true
+  structure:
+    ".": "Target scaffold initially contained README.md only; no source files were found in the initial shape check."
+  notes: "Secure Django REST Framework rewrite in this repository; separate reference repository at C:\\Users\\joelt\\Development\\ZeroDay-Airways is read-only. User selected Django session + CSRF authentication, SQLite for local development, and PostgreSQL for production."
+
+assessment:
+  change_type: rewrite
+  rationale: |
+    The request replaces the reference application's implementation with a security-hardened Django REST API in a separate target repository. The target initially had no implementation files; reference stack and behavior must be established by delegated analysis. The user explicitly requires a shared API/model contract before the three-owner implementation and selected session+CSRF auth with SQLite-local/PostgreSQL-production database settings.
+  transformations:
+    - fromStack: "Reference application (stack pending delegated source analysis)"
+      toStack: "Django REST Framework"
+      toStackVersion: "Not pinned by user; select a verified, mutually compatible supported stable Django/DRF pair"
+  grouping_needed: false
+  deep_planning: true
+
+progress_sync:
+  run_id: "40010b54-3394-49ac-8b58-3c85eac55b50"
+  grouping_mode: none
+  execution_mode: null
+  plan_start_time: "2026-11-22T18:13:55Z"
+  plan_completed_time: null
+  execution_start_time: null
+  execution_completed_time: null
+  validation_start_time: null
+  validation_completed_time: null
+  total_phases: 6
+  completed_phases: 1
+  total_modules: 0
+  completed_modules: 0
+  total_tasks: 9
+  completed_tasks: 1
+  total_commits: 0
+  build_verified: false
+  test_verified: false
+

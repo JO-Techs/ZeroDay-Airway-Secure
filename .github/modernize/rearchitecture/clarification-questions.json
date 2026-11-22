@@ -1,0 +1,348 @@
+{
+  "schema": "clarification-questions/v1",
+  "generated_at": "2026-11-22T18:05:00Z",
+  "user_input": "Implement a secure Django REST Framework version of the application in C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure, using C:\\Users\\joelt\\Development\\ZeroDay-Airways as read-only behavior/feature reference. Do NOT edit the vulnerable source repo. This is defensive secure development only; never reproduce its exploitable behaviors or include exploit payloads. The source docs/TASK_SPLIT.md explicitly assigns these same three people; preserve that ownership in the new repo's task/docs: Joel: scaffold/infrastructure/docs and VULN-09/10 areas (platform security configuration, safe admin/config handling, eliminate arbitrary URL fetching/SSRF). Alna: VULN-01/04/05/08 areas (authentication, password protection, abuse throttling, booking authorization/ownership, protection for state changes). Abin: VULN-02/03/06/07 areas (review and search input safety, safe file upload/download). User requested the work be divided among these three, not all implemented as one undifferentiated task. Create a clear owner/task split in the secure repo, and implement in distinct, coordinated boundaries. Start by inspecting the reference's architecture, routes/controllers/data behavior and the target repo. Establish a shared project/model/API contract before parallel implementation; avoid conflicting edits. A Django REST API may replace the EJS UI, but preserve major domain capabilities: flights/search/details, accounts, bookings, profiles, reviews, avatar handling, boarding pass access, admin capabilities, health endpoint. Choose and document secure defaults. The user's scope says heavy security: secure-by-default Django/DRF settings, secret/env validation, least privilege and per-object authorization, strict serializers/validation, safe password hashing and rate limits, secure transport/header settings, restrictive CORS/CSRF policy appropriate to the auth mechanism, no debug/error/secret leaks, secure upload/download handling, outbound URL import disabled or fixed-allowlisted with robust SSRF defenses, audit relevant admin activity, and tests for introduced security guarantees. Do not claim a control exists without implementing and testing it. Avoid adding frontend unless existing acceptance requires it. Follow the loaded analyzing-architecture skill in this session: produce required architecture artifacts at .github/modernize/rearchitecture/artifacts/ with all mandatory global and per-unit files, including implementation index, project-structure.md, tech-stack.md, data-model.md when entities exist; apply its self-checks. Implement as much of the working DRF API as feasible without turning this into a vulnerable training app. Add setup docs, environment example (no real secrets), and targeted tests. Validate using the smallest relevant test/build commands, report exactly what passed and any remaining scoped work. Do not commit. Leave preexisting target changes intact (initial target contained only README.md, but recheck before editing).",
+  "title": "Secure aviation API rewrite",
+  "assessment_snapshot": {
+    "intro": "The target repository is currently an empty scaffold and the source reference remains to be analyzed by the delegated architecture task:",
+    "bullets": [
+      "Initial target shape check found README.md only; no source files.",
+      "The requested target is Django REST Framework and major flight, account, booking, profile, review, avatar, boarding-pass, admin, and health capabilities are named.",
+      "The requested ownership boundaries and security requirements are explicit; the source's exact API/data contracts and installed framework versions are not yet verified."
+    ]
+  },
+  "proposed_outcome": "Create a secure-by-default Django REST API in the specified target repository, with the source repo treated as read-only, preserving major domain capabilities while deliberately preventing vulnerable behaviors. Keep shared API/model design ahead of the three named owners' implementation boundaries, document the ownership plan, and verify security guarantees with targeted tests.",
+  "scope": [
+    "backend",
+    "generic"
+  ],
+  "status": "answered",
+  "questions": [
+    {
+      "id": "B1",
+      "kit": "backend",
+      "field": "target.framework",
+      "title": "Django and DRF versions",
+      "question": "Which Django and Django REST Framework versions should be pinned? You specified Django REST Framework but not versions. Choose a mutually compatible supported pair at implementation time, specify exact versions, or provide another target.",
+      "importance": "required",
+      "impact": 5,
+      "recommended": null,
+      "default": null,
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Choose mutually compatible supported stable releases during implementation",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Choose mutually compatible supported stable releases during implementation",
+          "label": "Choose mutually compatible supported stable releases during implementation"
+        },
+        {
+          "value": "Specify exact Django and DRF versions",
+          "label": "Specify exact Django and DRF versions"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B2",
+      "kit": "backend",
+      "field": "api.contract_preservation",
+      "title": "API compatibility",
+      "question": "How strictly should the new REST API preserve the reference application's routes, payloads, and status codes? You asked to preserve major capabilities but did not specify wire-level compatibility.",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "can break with versioning",
+      "default": "must preserve",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "can break",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "must preserve",
+          "label": "Preserve existing API routes, payloads, and status codes where applicable"
+        },
+        {
+          "value": "can break with versioning",
+          "label": "Allow a redesigned API under a new versioned contract"
+        },
+        {
+          "value": "can break",
+          "label": "Allow a full API redesign; no old clients need compatibility"
+        },
+        {
+          "value": "partial",
+          "label": "Preserve only specific contracts (list them)"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B3",
+      "kit": "backend",
+      "field": "data.migration_strategy",
+      "title": "Data migration",
+      "question": "What should happen to existing persistent data when creating the secure application? If undecided, defer schema and migration choices until reference analysis.",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "TBD / assess in research phase",
+      "default": "TBD / assess in research phase",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "data is not a concern just take the concept and create a secure version with whichever is the best method.",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "in-place",
+          "label": "Keep and evolve the existing database/schema in place"
+        },
+        {
+          "value": "dual-write",
+          "label": "Use a transitional dual-write migration"
+        },
+        {
+          "value": "new schema",
+          "label": "Design a new schema and plan data migration"
+        },
+        {
+          "value": "no migration",
+          "label": "API-only rewrite; leave existing database untouched"
+        },
+        {
+          "value": "TBD / assess in research phase",
+          "label": "Assess and recommend after source analysis"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B4",
+      "kit": "backend",
+      "field": "auth.framework",
+      "title": "Authentication approach",
+      "question": "Do you have a required authentication mechanism or identity provider? Otherwise, the team can analyze the reference and select a secure DRF-compatible mechanism.",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "Analyze existing auth and select secure DRF-compatible mechanism",
+      "default": "preserve existing auth mechanism; detect from codebase",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Django sessions with CSRF protection",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Analyze existing auth and select secure DRF-compatible mechanism",
+          "label": "Analyze existing auth and select secure DRF-compatible mechanism"
+        },
+        {
+          "value": "Django sessions with CSRF protection",
+          "label": "Django sessions with CSRF protection"
+        },
+        {
+          "value": "Token/JWT authentication",
+          "label": "Token or JWT authentication"
+        },
+        {
+          "value": "External identity provider",
+          "label": "External identity provider"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B5",
+      "kit": "backend",
+      "field": "nfr.sla",
+      "title": "Service-level targets",
+      "question": "Are there latency, throughput, or availability targets to preserve? Otherwise use the current production baseline and avoid regression.",
+      "importance": "recommended",
+      "impact": 2,
+      "recommended": "Match current production baseline; no regression",
+      "default": "match current production baseline; no regression",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "match current production baseline; no regression",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Match current production baseline; no regression",
+          "label": "Match current production baseline; no regression"
+        },
+        {
+          "value": "Define new measurable targets",
+          "label": "Define new measurable targets"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G1",
+      "kit": "generic",
+      "field": "success.definition",
+      "title": "Definition of done",
+      "question": "Confirm that success means the secure API covers the named major domain capabilities and that each introduced security guarantee is implemented and tested.",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Secure feature parity with targeted security tests",
+      "default": "feature parity with the current system; all existing user-facing behaviors preserved",
+      "prefilled": true,
+      "prefilled_value": "Secure feature parity with targeted security tests",
+      "answer": {
+        "value": "Secure feature parity with targeted security tests",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Secure feature parity with targeted security tests",
+          "label": "Secure feature parity with targeted security tests"
+        },
+        {
+          "value": "Other",
+          "label": "Other"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G2",
+      "kit": "generic",
+      "field": "out_of_scope",
+      "title": "Out-of-scope boundaries",
+      "question": "Confirm these scope boundaries or add exclusions: do not modify the source reference; do not add a frontend unless acceptance requires one; do not reproduce vulnerable behavior.",
+      "importance": "recommended",
+      "impact": 3,
+      "recommended": "Confirm; source remains read-only, no frontend unless required, no vulnerable behavior",
+      "default": "no explicit exclusions; agent will infer from project structure",
+      "prefilled": true,
+      "prefilled_value": "Confirm; source remains read-only, no frontend unless required, no vulnerable behavior",
+      "answer": {
+        "value": "create a complete web app in django, just inherit the concept from vulnerable webapp",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Confirm; source remains read-only, no frontend unless required, no vulnerable behavior",
+          "label": "Confirm these boundaries"
+        },
+        {
+          "value": "Other",
+          "label": "Other"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G3",
+      "kit": "generic",
+      "field": "existing_tests.posture",
+      "title": "Test-suite posture",
+      "question": "How should existing tests be handled? The target starts with no source files, but the reference may have tests. Choose a policy for the migrated implementation.",
+      "importance": "recommended",
+      "impact": 3,
+      "recommended": "can rewrite",
+      "default": "must pass",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "can rewrite",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "must pass",
+          "label": "Any applicable existing tests must pass"
+        },
+        {
+          "value": "can rewrite",
+          "label": "Replace tests with equivalent coverage in the new framework"
+        },
+        {
+          "value": "ignore",
+          "label": "Ignore old tests; write new tests from scratch"
+        },
+        {
+          "value": "partial",
+          "label": "Apply a specific policy to listed test suites"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G4",
+      "kit": "generic",
+      "field": "target.output_location",
+      "title": "Rewrite output location",
+      "question": "Confirm the secure rewrite target directory. The supplied target path is preselected; do not change the read-only source repository.",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure",
+      "default": "C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure",
+      "prefilled": true,
+      "prefilled_value": "C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure",
+      "answer": {
+        "value": "C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure",
+          "label": "C:\\Users\\joelt\\Development\\ZeroDay-Airway-Secure"
+        },
+        {
+          "value": "in-place",
+          "label": "In place in the current repository"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G5",
+      "kit": "generic",
+      "field": "constraints.additional",
+      "title": "Additional constraints",
+      "question": "Confirm or edit these additional security and ownership requirements: preserve the Joel/Alna/Abin ownership split; establish shared model/API contract before parallel implementation; secure defaults and environment secret validation; least privilege and object-level authorization; strict validation, safe password hashing, and rate limiting; transport/header and restrictive CORS/CSRF controls suited to auth; no debug/error/secret leaks; safe upload/download; disable arbitrary outbound URL fetching or constrain it with robust allowlisting/SSRF defenses; audit relevant admin activity; test every claimed security guarantee; provide setup docs and a secret-free env example; do not commit.",
+      "importance": "optional",
+      "impact": 5,
+      "recommended": null,
+      "default": "None beyond the decisions listed in this specification.",
+      "prefilled": true,
+      "prefilled_value": "Preserve the Joel/Alna/Abin ownership split; establish shared model/API contract before parallel implementation; secure defaults and environment secret validation; least privilege and object-level authorization; strict validation, safe password hashing, and rate limiting; transport/header and restrictive CORS/CSRF controls suited to auth; no debug/error/secret leaks; safe upload/download; disable arbitrary outbound URL fetching or constrain it with robust allowlisting/SSRF defenses; audit relevant admin activity; test every claimed security guarantee; provide setup docs and a secret-free env example; do not commit.",
+      "answer": {
+        "value": "Preserve the Joel/Alna/Abin ownership split; establish shared model/API contract before parallel implementation; secure defaults and environment secret validation; least privilege and object-level authorization; strict validation, safe password hashing, and rate limiting; transport/header and restrictive CORS/CSRF controls suited to auth; no debug/error/secret leaks; safe upload/download; disable arbitrary outbound URL fetching or constrain it with robust allowlisting/SSRF defenses; audit relevant admin activity; test every claimed security guarantee; provide setup docs and a secret-free env example; do not commit.",
+        "source": "user"
+      },
+      "depends_on": null,
+      "type": "text",
+      "options": []
+    }
+  ]
+}
