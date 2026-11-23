@@ -36,6 +36,40 @@ Open `http://127.0.0.1:8000/`. Create an account from the UI; create a staff acc
 
 `.env` is ignored by git. Do not copy secrets from the source repository, check in actual credentials, or enable `DJANGO_DEBUG` in a deployed environment.
 
+## Local Docker Compose (PostgreSQL)
+
+Docker Desktop Compose runs the Django app and PostgreSQL on a private Compose network. The app is published only on `127.0.0.1:8000`; PostgreSQL has no host-published port. The database and private media use named volumes. This setup does not use or change a host PostgreSQL installation.
+
+Create a separate Docker environment file so existing `.env` values remain untouched. Generate distinct random values and do not share or commit this file:
+
+```powershell
+if (Test-Path .env.docker) { throw ".env.docker already exists; preserve it and edit it deliberately." }
+Copy-Item .env.example .env.docker
+$djangoKey = (python -c "import secrets; print(secrets.token_urlsafe(48))").Trim()
+$dbPassword = (python -c "import secrets; print(secrets.token_urlsafe(32))").Trim()
+$lines = Get-Content .env.docker
+$lines = $lines | ForEach-Object {
+    if ($_ -like 'DJANGO_SECRET_KEY=*') { "DJANGO_SECRET_KEY=$djangoKey" }
+    elseif ($_ -like 'POSTGRES_PASSWORD=*') { "POSTGRES_PASSWORD=$dbPassword" }
+    else { $_ }
+}
+$lines | Set-Content -Encoding ascii .env.docker
+Remove-Variable djangoKey, dbPassword
+```
+
+Validate and start the services:
+
+```powershell
+docker compose --env-file .env.docker config -q
+docker compose --env-file .env.docker up --build -d
+docker compose --env-file .env.docker exec web python manage.py seed_demo
+Invoke-RestMethod http://127.0.0.1:8000/api/health/
+```
+
+The web container waits for PostgreSQL's health check, then runs migrations and collects static files before starting Gunicorn. The demo seeder is safe to rerun and skips a non-empty flight catalog. Create a staff user with `docker compose --env-file .env.docker exec web python manage.py createsuperuser`. Confirm service state with `docker compose --env-file .env.docker ps`.
+
+Use `docker compose --env-file .env.docker stop` to stop without removing containers, or `docker compose --env-file .env.docker down` to remove containers/network while retaining database and media volumes. Do not use `down --volumes` unless you intentionally want to permanently delete that Compose project's data. The local Compose command uses `APP_ENV=development` and keeps `DEBUG=False`; it is not a production deployment recipe. Production migrations should remain a deliberate deployment step with production TLS/database credentials and a separate migration role.
+
 ## REST endpoints
 
 | Method and path | Access | Purpose |
@@ -66,7 +100,7 @@ postgresql://airways_app:URL_ENCODED_PASSWORD@db.example:5432/airways?sslmode=re
 
 The database URL must use PostgreSQL and `sslmode=require`, `verify-ca`, or `verify-full`; production rejects SQLite and missing/weak secrets. Run `python manage.py migrate`, `python manage.py createcachetable`, and `python manage.py collectstatic --noinput` using the migration/deployment role before starting app workers. Use a least-privilege application role and a separate migration role. Configure a trusted HTTPS reverse proxy; set `TRUST_PROXY_SSL_HEADER=True` only if that proxy strips incoming forwarded headers and overwrites the trusted protocol header. `DJANGO_SSL_REDIRECT` defaults to enabled in production. Session/CSRF cookies are HttpOnly, SameSite=Lax, and Secure in production; HSTS is enabled.
 
-The `Dockerfile` builds a non-root Gunicorn image. Supply production environment settings at runtime and mount durable private storage for `private_media`; never map that directory to a public static/media server. TLS termination and the external PostgreSQL service are deployment responsibilities. The local Docker daemon was unavailable during this implementation, so the image was not built here.
+The `Dockerfile` builds a non-root Gunicorn image. Supply production environment settings at runtime and mount durable private storage for `private_media`; never map that directory to a public static/media server. TLS termination and the external PostgreSQL service are deployment responsibilities. The local Compose file is for development only.
 
 ## Security and operations notes
 

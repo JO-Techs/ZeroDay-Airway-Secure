@@ -2,13 +2,13 @@ import re
 from decimal import Decimal
 
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, TransactionTestCase
 
 from bookings.models import Booking
 from tests.factories import create_flight
 
 
-class ServerRenderedJourneyTests(TestCase):
+class ServerRenderedJourneyTests(TransactionTestCase):
     def setUp(self):
         cache.clear()
         self.flight = create_flight(price=Decimal("310.00"), seats_available=12, capacity=12)

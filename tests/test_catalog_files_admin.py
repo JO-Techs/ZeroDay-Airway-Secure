@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
@@ -82,7 +82,7 @@ class FlightAndReviewTests(TestCase):
         self.assertEqual(public.get("/challenges/").status_code, 200)
 
 
-class AvatarAndPlatformTests(TestCase):
+class AvatarAndPlatformTests(TransactionTestCase):
     def setUp(self):
         cache.clear()
         self.user = create_user("avatar-owner")
