@@ -7,8 +7,9 @@ from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError
 
 from bookings.models import Booking
-from bookings.services import cancel_booking, create_booking
+from bookings.services import IdempotencyConflict, cancel_booking, create_booking
 from core.audit import record_event
+from core.throttles import allow_form_attempt
 from flights.models import Flight
 
 
@@ -38,10 +39,22 @@ def booking_create(request, flight_id):
     if not passengers or len(passengers) > 6 or any(len(name) > 100 for name in passengers):
         messages.error(request, "Enter between one and six valid passenger names.")
         return redirect("flight-detail", flight_id=flight.pk)
+    if not allow_form_attempt(request, scope="booking", limit=10, window_seconds=3600):
+        messages.error(request, "Too many booking attempts. Please try again later.")
+        return redirect("flight-detail", flight_id=flight.pk)
     try:
-        booking = create_booking(owner=request.user, flight_id=flight.pk, passengers=passengers)
+        booking, _ = create_booking(
+            owner=request.user,
+            flight_id=flight.pk,
+            passengers=passengers,
+            idempotency_key=request.POST.get("idempotency_key"),
+            checkout_token=request.POST.get("checkout_token"),
+        )
+    except IdempotencyConflict:
+        messages.error(request, "Reload the flight page before submitting a changed booking request.")
+        return redirect("flight-detail", flight_id=flight.pk)
     except ValidationError:
-        messages.error(request, "This flight does not have enough seats available.")
+        messages.error(request, "We couldn't complete this booking. Review availability and try again.")
         return redirect("flight-detail", flight_id=flight.pk)
     return redirect("booking-detail", booking_id=booking.pk)
 

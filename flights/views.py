@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import date
 
 from django.db import IntegrityError
@@ -6,6 +7,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from flights.models import Flight, Review
+
+
+def _flight_detail_context(flight, review_error=None):
+    return {
+        "flight": flight,
+        "reviews": flight.reviews.all(),
+        "review_error": review_error,
+        "booking_idempotency_key": uuid.uuid4(),
+    }
 
 
 def flight_search(request):
@@ -46,7 +56,7 @@ def flight_detail(request, flight_id):
     return render(
         request,
         "flights/detail.html",
-        {"flight": flight, "reviews": flight.reviews.all(), "review_error": request.GET.get("review_error")},
+        _flight_detail_context(flight, request.GET.get("review_error")),
     )
 
 
@@ -61,14 +71,14 @@ def create_review(request, flight_id):
         return render(
             request,
             "flights/detail.html",
-            {"flight": flight, "reviews": flight.reviews.all(), "review_error": "Choose a rating from 1 to 5."},
+            _flight_detail_context(flight, "Choose a rating from 1 to 5."),
             status=400,
         )
     if not text or len(text) > 1000 or any(ord(char) < 32 and char not in "\t\n\r" for char in text):
         return render(
             request,
             "flights/detail.html",
-            {"flight": flight, "reviews": flight.reviews.all(), "review_error": "Review text must be 1 to 1000 characters."},
+            _flight_detail_context(flight, "Review text must be 1 to 1000 characters."),
             status=400,
         )
     try:
@@ -77,7 +87,7 @@ def create_review(request, flight_id):
         return render(
             request,
             "flights/detail.html",
-            {"flight": flight, "reviews": flight.reviews.all(), "review_error": "You have already reviewed this flight."},
+            _flight_detail_context(flight, "You have already reviewed this flight."),
             status=400,
         )
     return redirect("flight-detail", flight_id=flight.pk)

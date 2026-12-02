@@ -14,12 +14,18 @@
     <div><strong>Seats available:</strong> {{ flight.seats_available }}</div>
   </div>
   {% if request.user.is_authenticated and flight.seats_available %}
-    <form action="{% url 'booking-create' flight.id %}" method="post" class="booking-inline">
+    <form action="{% url 'booking-create' flight.id %}" method="post" class="booking-inline" data-checkout-form data-checkout-user="{{ request.user.pk }}" data-checkout-endpoint="{% url 'api-checkout-session' %}">
       {% csrf_token %}
+      <input type="hidden" name="idempotency_key" value="{{ booking_idempotency_key }}">
+      <input type="hidden" name="checkout_token" value="">
       <label for="passenger_name">Passenger name</label>
       <input id="passenger_name" name="passenger_name" minlength="2" maxlength="100" required>
       <button type="submit">Book this flight</button>
     </form>
+    <div id="checkout-lock" class="checkout-lock" role="alert" aria-live="assertive" hidden>
+      <strong>Booking session already active in another tab.</strong>
+      <p>Continue checkout in the tab where you started, or wait for its 15-minute checkout token to expire.</p>
+    </div>
   {% elif not request.user.is_authenticated %}
     <p><a class="primary-link" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in to book this flight</a></p>
   {% else %}<p>This flight is fully booked.</p>{% endif %}
@@ -41,4 +47,8 @@
     {% else %}<p><a href="{% url 'login' %}">Log in to write a review.</a></p>{% endif %}
   </section>
 </section>
+{% endblock %}
+{% block scripts %}
+  {% load static %}
+  <script src="{% static 'js/checkout-guard.js' %}" defer></script>
 {% endblock %}

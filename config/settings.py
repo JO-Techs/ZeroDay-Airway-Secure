@@ -1,3 +1,6 @@
+import base64
+import hashlib
+import ipaddress
 import os
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -55,12 +58,14 @@ if APP_ENV == "production" and "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured("Wildcard hosts are not permitted in production.")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.admin.OTPAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "rest_framework",
     "core.apps.CoreConfig",
     "accounts.apps.AccountsConfig",
@@ -75,8 +80,11 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.middleware.SingleActiveSessionMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.AdminIPAllowlistMiddleware",
     "core.middleware.SecurityHeadersMiddleware",
 ]
 
@@ -166,6 +174,41 @@ else:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 AUTH_USER_MODEL = "accounts.User"
+raw_admin_ip_allowlist = [
+    address.strip()
+    for address in os.environ.get("ADMIN_IP_ALLOWLIST", "").split(",")
+    if address.strip()
+]
+try:
+    ADMIN_IP_ALLOWLIST = tuple(
+        ipaddress.ip_network(address, strict=False) for address in raw_admin_ip_allowlist
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured("ADMIN_IP_ALLOWLIST must contain valid IP addresses or CIDR networks.") from exc
+if APP_ENV == "production" and not ADMIN_IP_ALLOWLIST:
+    raise ImproperlyConfigured("ADMIN_IP_ALLOWLIST must be set in production.")
+
+PII_ENCRYPTION_KEY = os.environ.get("PII_ENCRYPTION_KEY", "").strip()
+PII_ENCRYPTION_PREVIOUS_KEYS = tuple(
+    key.strip()
+    for key in os.environ.get("PII_ENCRYPTION_PREVIOUS_KEYS", "").split(",")
+    if key.strip()
+)
+if not PII_ENCRYPTION_KEY:
+    if APP_ENV == "production":
+        raise ImproperlyConfigured("PII_ENCRYPTION_KEY must be set in production.")
+    PII_ENCRYPTION_KEY = base64.urlsafe_b64encode(
+        hashlib.sha256(f"{SECRET_KEY}:airways-pii-encryption-v1".encode("utf-8")).digest()
+    ).decode("ascii")
+try:
+    from cryptography.fernet import Fernet
+
+    for encryption_key in (PII_ENCRYPTION_KEY, *PII_ENCRYPTION_PREVIOUS_KEYS):
+        Fernet(encryption_key.encode("ascii"))
+except (UnicodeEncodeError, ValueError) as exc:
+    raise ImproperlyConfigured("PII encryption keys must be valid Fernet keys.") from exc
+
+OTP_TOTP_ISSUER = "ZeroDay Airways"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
@@ -203,9 +246,18 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = APP_ENV == "production"
+SESSION_COOKIE_AGE = 30 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+CHECKOUT_TOKEN_TTL_SECONDS = 15 * 60
+SESSION_COOKIE_NAME = "__Host-sessionid" if APP_ENV == "production" else "sessionid"
+SESSION_COOKIE_PATH = "/"
+SESSION_COOKIE_DOMAIN = None
 CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = APP_ENV == "production"
+CSRF_COOKIE_NAME = "__Host-csrftoken" if APP_ENV == "production" else "csrftoken"
+CSRF_COOKIE_PATH = "/"
+CSRF_COOKIE_DOMAIN = None
 CSRF_USE_SESSIONS = False
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
@@ -245,6 +297,8 @@ REST_FRAMEWORK = {
         "user": "600/hour",
         "login": "5/minute",
         "registration": "3/hour",
+        "booking_create": "10/hour",
+        "checkout_session": "60/hour",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,

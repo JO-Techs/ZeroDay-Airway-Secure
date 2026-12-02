@@ -1,6 +1,15 @@
 import hashlib
 
 from django.core.cache import cache
+from rest_framework.throttling import UserRateThrottle
+
+
+class BookingCreateThrottle(UserRateThrottle):
+    scope = "booking_create"
+
+
+class CheckoutSessionThrottle(UserRateThrottle):
+    scope = "checkout_session"
 
 
 def allow_form_attempt(request, *, scope, limit, window_seconds):

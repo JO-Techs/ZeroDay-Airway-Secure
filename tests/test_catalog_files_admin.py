@@ -1,25 +1,41 @@
 import io
+import uuid
 import os
+from ipaddress import ip_network
 import subprocess
 import sys
 import tempfile
+from io import StringIO
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.admin.sites import AdminSite
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
-from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db import DatabaseError, connection, transaction
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
+from django_otp.oath import TOTP
+from django_otp.plugins.otp_totp.models import TOTPDevice
+from cryptography.fernet import Fernet
 from PIL import Image
 from rest_framework.test import APIClient
 
-from accounts.models import AvatarAsset
+from accounts.models import AvatarAsset, Profile
+from bookings.models import Booking, Passenger
+from core.audit import record_event
 from core.models import AuditEvent
 from flights.models import Review
 from flights.admin import FlightAdmin
 from flights.models import Flight
 from tests.factories import create_flight, create_user
+
+
+TEST_STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 
 
 def image_upload(*, image_format="PNG", content_type="image/png"):
@@ -30,6 +46,7 @@ def image_upload(*, image_format="PNG", content_type="image/png"):
     return SimpleUploadedFile("client-name-does-not-persist.png", output.getvalue(), content_type=content_type)
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 class FlightAndReviewTests(TestCase):
     def setUp(self):
         self.flight = create_flight()
@@ -156,24 +173,59 @@ class AvatarAndPlatformTests(TransactionTestCase):
         staff_client = APIClient()
         staff_client.force_login(staff)
         dashboard = staff_client.get("/api/admin/dashboard/")
-        self.assertEqual(dashboard.status_code, 200)
-        self.assertEqual(AuditEvent.objects.filter(action="admin_dashboard_view").count(), 1)
+        self.assertEqual(dashboard.status_code, 403)
+        self.assertEqual(AuditEvent.objects.filter(action="admin_dashboard_view").count(), 0)
+
         superuser = create_user("super-operator")
         superuser.is_staff = True
         superuser.is_superuser = True
         superuser.save(update_fields=["is_staff", "is_superuser"])
-        admin_client = APIClient()
-        admin_client.force_login(superuser)
+        device = TOTPDevice.objects.create(user=superuser, name="test-authenticator", confirmed=True)
+        unverified_client = APIClient()
+        unverified_client.force_login(superuser)
+        self.assertNotEqual(unverified_client.get("/django-admin/accounts/user/add/").status_code, 200)
+
+        admin_client = Client(enforce_csrf_checks=True)
+        login_page = admin_client.get("/django-admin/login/?next=/django-admin/")
+        self.assertEqual(login_page.status_code, 200)
+        csrf = admin_client.cookies[settings.CSRF_COOKIE_NAME].value
+        token = TOTP(device.bin_key, device.step, device.t0, device.digits, device.drift).token()
+        logged_in = admin_client.post(
+            "/django-admin/login/?next=/django-admin/",
+            {
+                "csrfmiddlewaretoken": csrf,
+                "username": superuser.username,
+                "password": "Harbor-Window-Transit-88!",
+                "otp_device": device.persistent_id,
+                "otp_token": str(token),
+                "next": "/django-admin/",
+            },
+        )
+        self.assertEqual(logged_in.status_code, 302, logged_in.content)
         admin_home = admin_client.get("/django-admin/")
         self.assertEqual(admin_home.status_code, 200)
         self.assertEqual(admin_client.get("/django-admin/accounts/user/add/").status_code, 200)
         self.assertEqual(admin_client.get("/django-admin/flights/flight/add/").status_code, 200)
+        dashboard = admin_client.get("/api/admin/dashboard/")
+        self.assertEqual(dashboard.status_code, 200, dashboard.content)
+        self.assertEqual(AuditEvent.objects.filter(action="admin_dashboard_view").count(), 1)
         health = staff_client.get("/api/health/")
         self.assertEqual(health.status_code, 200)
         self.assertEqual(health.data, {"ok": True})
         self.assertIn("Content-Security-Policy", health)
+        self.assertIn("frame-ancestors 'none'", health["Content-Security-Policy"])
+        self.assertEqual(health["X-Frame-Options"], "DENY")
         self.assertIn("X-Content-Type-Options", health)
         self.assertEqual(self.client.get("/avatar/import/").status_code, 404)
+
+    def test_admin_ip_allowlist_ignores_spoofed_forwarded_headers(self):
+        with override_settings(ADMIN_IP_ALLOWLIST=(ip_network("10.20.0.0/16"),)):
+            blocked = self.client.get(
+                "/django-admin/",
+                REMOTE_ADDR="127.0.0.1",
+                HTTP_X_FORWARDED_FOR="10.20.1.25",
+            )
+        self.assertEqual(blocked.status_code, 403)
 
     def test_staff_flight_admin_mutation_is_audited(self):
         staff = create_user("flight-operator")
@@ -219,6 +271,8 @@ class AvatarAndPlatformTests(TransactionTestCase):
                 "DJANGO_ALLOWED_HOSTS": "airways.example.test",
                 "CSRF_TRUSTED_ORIGINS": "https://airways.example.test",
                 "DATABASE_URL": "postgresql://app:password@db.example.test/airways?sslmode=require",
+                "PII_ENCRYPTION_KEY": Fernet.generate_key().decode("ascii"),
+                "ADMIN_IP_ALLOWLIST": "10.0.0.0/8",
             }
         )
         inspect = subprocess.run(
@@ -226,7 +280,8 @@ class AvatarAndPlatformTests(TransactionTestCase):
                 sys.executable,
                 "-c",
                 "from django.conf import settings; print(settings.DATABASES['default']['ENGINE']); "
-                "print(settings.SESSION_COOKIE_SECURE, settings.CSRF_COOKIE_SECURE, settings.DEBUG)",
+                "print(settings.SESSION_COOKIE_SECURE, settings.CSRF_COOKIE_SECURE, settings.DEBUG); "
+                "print(settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME, settings.SECURE_HSTS_SECONDS)",
             ],
             cwd=project_root,
             env=base_env,
@@ -237,6 +292,7 @@ class AvatarAndPlatformTests(TransactionTestCase):
         self.assertEqual(inspect.returncode, 0, inspect.stderr)
         self.assertIn("django.db.backends.postgresql", inspect.stdout)
         self.assertIn("True True False", inspect.stdout)
+        self.assertIn("__Host-sessionid __Host-csrftoken 31536000", inspect.stdout)
 
         base_env["DATABASE_URL"] = "sqlite:///not-allowed.db"
         rejected = subprocess.run(
@@ -262,3 +318,69 @@ class AvatarAndPlatformTests(TransactionTestCase):
         )
         self.assertNotEqual(weak_secret.returncode, 0)
         self.assertIn("randomly generated", weak_secret.stderr)
+
+
+class SensitiveDataAndAuditTests(TestCase):
+    def test_staff_totp_requires_explicit_confirmation(self):
+        staff = create_user("mfa-enrollment")
+        staff.is_staff = True
+        staff.save(update_fields=["is_staff"])
+        output = StringIO()
+        call_command("provision_staff_mfa", staff.username, stdout=output)
+        device = TOTPDevice.objects.get(user=staff, name="staff-totp")
+        self.assertFalse(device.confirmed)
+        token = TOTP(device.bin_key, device.step, device.t0, device.digits, device.drift).token()
+
+        call_command("confirm_staff_mfa", staff.username, str(token), stdout=StringIO())
+        device.refresh_from_db()
+        self.assertTrue(device.confirmed)
+        self.assertTrue(AuditEvent.objects.filter(actor=staff, action="staff_mfa_confirmed").exists())
+
+    def test_profile_phone_and_passenger_name_are_encrypted_in_storage(self):
+        user = create_user("private-data-owner")
+        phone = "+1-555-010-2040"
+        passenger_name = "Morgan Sensitive"
+        profile = Profile.objects.create(user=user, phone=phone)
+        flight = create_flight()
+        booking = Booking.objects.create(
+            owner=user,
+            flight=flight,
+            booking_code="SAFEBOOKING1",
+            total_price="425.00",
+            idempotency_key=uuid.uuid4(),
+        )
+        passenger = Passenger.objects.create(booking=booking, full_name=passenger_name)
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT phone FROM accounts_profile WHERE id = %s", [profile.pk.hex])
+            stored_phone = cursor.fetchone()[0]
+            cursor.execute("SELECT full_name FROM bookings_passenger WHERE id = %s", [passenger.pk.hex])
+            stored_name = cursor.fetchone()[0]
+
+        self.assertNotIn(phone, stored_phone)
+        self.assertNotIn(passenger_name, stored_name)
+        self.assertEqual(Profile.objects.get(pk=profile.pk).phone, phone)
+        self.assertEqual(Passenger.objects.get(pk=passenger.pk).full_name, passenger_name)
+
+    def test_audit_events_are_immutable_through_model_and_queryset_apis(self):
+        user = create_user("audit-subject")
+        event = record_event(actor=user, action="audit_test")
+        with self.assertRaises(TypeError):
+            event.action = "rewritten"
+            event.save()
+        with self.assertRaises(TypeError):
+            AuditEvent.objects.filter(pk=event.pk).update(action="rewritten")
+        with self.assertRaises(TypeError):
+            event.delete()
+
+    def test_postgresql_enforces_audit_event_immutability_in_database(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Database trigger is installed only on PostgreSQL.")
+        event = record_event(action="audit_trigger_test")
+        with self.assertRaises(DatabaseError):
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "UPDATE core_auditevent SET action = %s WHERE id = %s",
+                        ["rewritten", event.pk],
+                    )

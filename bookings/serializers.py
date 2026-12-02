@@ -21,6 +21,10 @@ class BookingCreateSerializer(StrictSerializer):
         return names
 
 
+class CheckoutSessionSerializer(StrictSerializer):
+    checkout_token = serializers.UUIDField()
+
+
 class PassengerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Passenger

@@ -2,13 +2,14 @@ from django.db import DatabaseError, connection
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
 from django.utils import timezone
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from bookings.models import Booking
 from core.audit import record_event
 from core.models import AuditEvent
+from core.permissions import IsVerifiedStaff
 from flights.models import Flight
 
 
@@ -28,7 +29,7 @@ class HealthAPIView(APIView):
 
 
 class ApiAdminDashboardView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsVerifiedStaff]
 
     def get(self, request):
         record_event(actor=request.user, action="admin_dashboard_view")
@@ -53,6 +54,8 @@ def challenges(request):
 def admin_dashboard(request):
     if not request.user.is_authenticated or not request.user.is_staff:
         return HttpResponseForbidden("Staff access required.")
+    if not getattr(request.user, "is_verified", lambda: False)():
+        return redirect("/django-admin/login/?next=/admin/")
     record_event(actor=request.user, action="admin_dashboard_view")
     return render(
         request,

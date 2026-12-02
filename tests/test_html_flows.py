@@ -1,13 +1,22 @@
+import json
 import re
+import uuid
 from decimal import Decimal
 
 from django.core.cache import cache
-from django.test import Client, TransactionTestCase
+from django.test import Client, TransactionTestCase, override_settings
 
 from bookings.models import Booking
 from tests.factories import create_flight
 
 
+TEST_STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class ServerRenderedJourneyTests(TransactionTestCase):
     def setUp(self):
         cache.clear()
@@ -44,9 +53,26 @@ class ServerRenderedJourneyTests(TransactionTestCase):
 
         details = self.client.get(f"/flights/{self.flight.pk}/")
         self.assertEqual(details.status_code, 200)
+        idempotency_key = re.search(
+            rb'name="idempotency_key" value="([0-9a-f-]+)"',
+            details.content,
+        ).group(1).decode("ascii")
+        checkout_token = uuid.uuid4()
+        checkout = self.client.post(
+            "/api/checkout/session/",
+            data=json.dumps({"checkout_token": str(checkout_token)}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.csrf_token(),
+        )
+        self.assertEqual(checkout.status_code, 201, checkout.content)
         booked = self.client.post(
             f"/flights/{self.flight.pk}/book/",
-            {"csrfmiddlewaretoken": self.csrf_token(), "passenger_name": "Taylor Traveler"},
+            {
+                "csrfmiddlewaretoken": self.csrf_token(),
+                "passenger_name": "Taylor Traveler",
+                "idempotency_key": idempotency_key,
+                "checkout_token": str(checkout_token),
+            },
         )
         self.assertEqual(booked.status_code, 302)
         booking_id = re.search(r"/bookings/([0-9a-f-]+)/", booked["Location"]).group(1)

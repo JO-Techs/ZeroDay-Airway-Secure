@@ -1,7 +1,11 @@
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
+
+from accounts.models import Profile
+from accounts.security_tokens import session_key_digest
 
 User = get_user_model()
 VALID_PASSWORD = "Harbor-Window-Transit-88!"
@@ -86,6 +90,38 @@ class AuthenticationSecurityTests(TestCase):
         )
         self.assertEqual(logout.status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 403)
+        self.assertEqual(Profile.objects.get(user__username="member").active_session_hash, "")
+
+    def test_signing_in_from_another_client_expires_the_previous_session(self):
+        cache.clear()
+        user = User.objects.create_user(username="one-session", email="one-session@example.test", password=VALID_PASSWORD)
+        first_login = self.client.post(
+            "/api/auth/login/",
+            {"username": user.username, "password": VALID_PASSWORD},
+            format="json",
+            HTTP_X_CSRFTOKEN=self.csrf_token,
+        )
+        self.assertEqual(first_login.status_code, 200)
+        first_key = self.client.session.session_key
+        self.assertEqual(Profile.objects.get(user=user).active_session_hash, session_key_digest(first_key))
+
+        second_client = APIClient(enforce_csrf_checks=True)
+        second_csrf = second_client.get("/api/auth/csrf/").data["csrfToken"]
+        second_login = second_client.post(
+            "/api/auth/login/",
+            {"username": user.username, "password": VALID_PASSWORD},
+            format="json",
+            HTTP_X_CSRFTOKEN=second_csrf,
+        )
+        self.assertEqual(second_login.status_code, 200)
+        second_key = second_client.session.session_key
+        self.assertNotEqual(first_key, second_key)
+        self.assertEqual(Profile.objects.get(user=user).active_session_hash, session_key_digest(second_key))
+
+        stale_request = self.client.get("/api/auth/me/")
+        self.assertEqual(stale_request.status_code, 401)
+        self.assertFalse(Session.objects.filter(session_key=first_key).exists())
+        self.assertEqual(second_client.get("/api/auth/me/").status_code, 200)
 
     def test_login_throttle_returns_429(self):
         cache.clear()
