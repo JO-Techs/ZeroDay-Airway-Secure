@@ -4,10 +4,10 @@ A new server-rendered Django application with a same-origin Django REST Framewor
 
 The source repository `C:\Users\joelt\Development\ZeroDay-Airways` is a read-only behavior/UI reference. The target reuses the visual stylesheet and logo as static assets; it does not copy source application logic or enable URL-based avatar imports.
 
-## Requirements and local setup
+## Local development with SQLite
 
 - Python 3.14 (Django 6.1.3 supports Python 3.14; dependency versions are pinned in `requirements.txt`).
-- SQLite is the local default. Production requires PostgreSQL and TLS.
+- SQLite is the local default. Docker Compose below runs PostgreSQL locally.
 
 PowerShell:
 
@@ -24,17 +24,37 @@ Generate a fresh local key; paste the result into `.env` as `DJANGO_SECRET_KEY`:
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Then initialize and run:
+Then initialize the database, add the synthetic flight catalog, and run:
 
 ```powershell
 python manage.py migrate
+python manage.py collectstatic --noinput
 python manage.py seed_demo
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/`. Create an account from the UI; create a staff account with `python manage.py createsuperuser`. The staff dashboard is `/admin/`; Django's staff-only control panel is `/django-admin/`. Health is available at `/api/health/`.
+Open `http://127.0.0.1:8000/`. WhiteNoise serves the collected CSS and image assets even with `DJANGO_DEBUG=False`. After changing static assets, rerun `collectstatic`.
+
+The `seed_demo` command adds 31 synthetic upcoming flights across international and domestic routes, with varied prices, aircraft, and seat availability. It adds missing departures without overwriting existing flight data; rerunning during the same week does not duplicate those rows. It does not create user accounts, passwords, reviews, or bookings. Register through the UI and create your own bookings/reviews. Create a staff account with `python manage.py createsuperuser`. The staff dashboard is `/admin/`; Django's staff-only control panel is `/django-admin/`. Health is available at `/api/health/`.
 
 `.env` is ignored by git. Do not copy secrets from the source repository, check in actual credentials, or enable `DJANGO_DEBUG` in a deployed environment.
+
+## Application features
+
+| Page | URL | What you can do |
+|---|---|---|
+| Home | `/` | Browse featured upcoming flights and start a search |
+| Search | `/search/` | Filter by 3-letter origin/destination codes and date |
+| Flight details | `/flights/<flight-uuid>/` | Review schedule, price, seats and traveler reviews; book or post a review when signed in |
+| Register / log in / log out | `/accounts/register/`, `/accounts/login/`, POST `/accounts/logout/` | Create an account and manage your session |
+| Profile | `/profile/` | Update your own profile and upload a private avatar |
+| My bookings | `/bookings/` | View your own bookings |
+| Booking detail | `/bookings/<booking-uuid>/` | View, cancel, or download a generated boarding pass for your booking |
+| About | `/challenges/` | Read the informational page |
+| Staff dashboard | `/admin/` | View operational counts; staff only |
+| Django admin | `/django-admin/` | Manage permitted records; staff only |
+
+The templates and DRF API use the same domain models and security rules. The site uses Django forms and session cookies; unsafe form submissions include CSRF tokens.
 
 ## Local Docker Compose (PostgreSQL)
 
@@ -66,7 +86,7 @@ docker compose --env-file .env.docker exec web python manage.py seed_demo
 Invoke-RestMethod http://127.0.0.1:8000/api/health/
 ```
 
-The web container waits for PostgreSQL's health check, then runs migrations and collects static files before starting Gunicorn. The demo seeder is safe to rerun and skips a non-empty flight catalog. Create a staff user with `docker compose --env-file .env.docker exec web python manage.py createsuperuser`. Confirm service state with `docker compose --env-file .env.docker ps`.
+The web container waits for PostgreSQL's health check, then runs migrations and collects static files before starting Gunicorn. WhiteNoise serves compressed, content-hashed static assets (including the CSS and logo) from `STATIC_ROOT`, so they work with `DEBUG=False` without exposing private uploads. After changing static assets or WhiteNoise configuration, rebuild the web image with `docker compose --env-file .env.docker up --build -d web`. Seed the catalog with `docker compose --env-file .env.docker exec web python manage.py seed_demo`; it adds up to 31 synthetic upcoming flights, does not overwrite existing records, and is safe to rerun during the same week. It does not create demo users/passwords. Create a staff user with `docker compose --env-file .env.docker exec web python manage.py createsuperuser`. Confirm service state with `docker compose --env-file .env.docker ps`.
 
 Use `docker compose --env-file .env.docker stop` to stop without removing containers, or `docker compose --env-file .env.docker down` to remove containers/network while retaining database and media volumes. Do not use `down --volumes` unless you intentionally want to permanently delete that Compose project's data. The local Compose command uses `APP_ENV=development` and keeps `DEBUG=False`; it is not a production deployment recipe. Production migrations should remain a deliberate deployment step with production TLS/database credentials and a separate migration role.
 
@@ -90,7 +110,25 @@ Use `docker compose --env-file .env.docker stop` to stop without removing contai
 
 For API clients, first GET `/api/auth/csrf/` or a rendered form, then send the returned CSRF token in `X-CSRFToken` and retain the same-origin session cookie. SessionAuthentication and Django middleware enforce CSRF on unsafe requests; do not disable those checks.
 
-## Production settings
+## PostgreSQL database access
+
+Connect to PostgreSQL without publishing its port:
+
+```powershell
+docker compose --env-file .env.docker exec db sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+In `psql`, use `\dt` to list tables, `\d+ flights_flight` to inspect a table, and `\q` to exit. Example query:
+
+```sql
+SELECT flight_number, origin, destination, depart_time, price, seats_available, capacity
+FROM flights_flight
+ORDER BY depart_time;
+```
+
+The current seed data contains 31 scheduled departures for the current seed week, in addition to any prior or user-created rows. Use `/django-admin/` to view/manage records in a browser after creating a staff user. The Compose database has no host-published port; do not publish PostgreSQL on a public interface.
+
+### PostgreSQL for production
 
 Set `APP_ENV=production`, `DJANGO_SECRET_KEY` (at least 50 random characters), `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and a `DATABASE_URL` such as:
 
@@ -100,7 +138,7 @@ postgresql://airways_app:URL_ENCODED_PASSWORD@db.example:5432/airways?sslmode=re
 
 The database URL must use PostgreSQL and `sslmode=require`, `verify-ca`, or `verify-full`; production rejects SQLite and missing/weak secrets. Run `python manage.py migrate`, `python manage.py createcachetable`, and `python manage.py collectstatic --noinput` using the migration/deployment role before starting app workers. Use a least-privilege application role and a separate migration role. Configure a trusted HTTPS reverse proxy; set `TRUST_PROXY_SSL_HEADER=True` only if that proxy strips incoming forwarded headers and overwrites the trusted protocol header. `DJANGO_SSL_REDIRECT` defaults to enabled in production. Session/CSRF cookies are HttpOnly, SameSite=Lax, and Secure in production; HSTS is enabled.
 
-The `Dockerfile` builds a non-root Gunicorn image. Supply production environment settings at runtime and mount durable private storage for `private_media`; never map that directory to a public static/media server. TLS termination and the external PostgreSQL service are deployment responsibilities. The local Compose file is for development only.
+The `Dockerfile` builds a non-root Gunicorn image. WhiteNoise serves only collected static files; user uploads remain in private storage and must never be mounted to a public static/media server. Supply production environment settings at runtime and mount durable private storage for `private_media`. TLS termination and the external PostgreSQL service are deployment responsibilities. The local Compose file is for development only.
 
 ## Security and operations notes
 
@@ -122,7 +160,13 @@ python manage.py makemigrations --check --dry-run
 python manage.py check
 ```
 
-For deployment checks, use production-equivalent environment settings and run `python manage.py check --deploy`. Production PostgreSQL migration/locking behavior and the Docker image require their deployment environment; SQLite-only results are not PostgreSQL certification.
+Run the integration suite against the running Compose PostgreSQL database with:
+
+```powershell
+docker compose --env-file .env.docker exec web python manage.py test
+```
+
+For deployment checks, use production-equivalent environment settings and run `python manage.py check --deploy`. A production deployment, external TLS proxy, and managed PostgreSQL service still require verification in their deployment environment.
 
 ## Workstream ownership
 
