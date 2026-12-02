@@ -145,6 +145,8 @@ The `Dockerfile` builds a non-root Gunicorn image. WhiteNoise serves only collec
 
 ## Security and operations notes
 
+For a control-by-control inventory, OWASP/CWE risk mapping, implementation paths, and security limitations, see [`docs/SECURITY_CONTROLS.md`](docs/SECURITY_CONTROLS.md).
+
 - Anonymous API access is limited to flight reads, registration/login, CSRF token bootstrap, and health. All other API access defaults to session authentication.
 - Authenticated resources are selected by `request.user`; booking detail, cancellation, avatar, and pass lookups are owner-scoped. Administrative routes require both staff status and the configured network allowlist.
 - A new login becomes the account's only active session. Requests from an older browser/device are logged out and its server-side session is flushed. Sessions expire after 30 minutes of inactivity and refresh their expiry on requests.

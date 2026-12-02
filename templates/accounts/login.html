@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Log in | ZeroDay Airways{% endblock %}
 {% block content %}
 <section class="card small-form">
@@ -8,10 +9,29 @@
     {% csrf_token %}
     <label for="{{ form.username.id_for_label }}">Username or email</label>{{ form.username }}
     {% if form.username.errors %}<div class="field-error">{{ form.username.errors }}</div>{% endif %}
-    <label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}
+    <label for="{{ form.password.id_for_label }}">Password</label>
+    <div class="password-field">
+      {{ form.password }}
+      <button
+        type="button"
+        class="password-toggle"
+        data-password-toggle
+        aria-label="Show password"
+        aria-controls="{{ form.password.id_for_label }}"
+        aria-pressed="false"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </button>
+    </div>
     {% if form.password.errors %}<div class="field-error">{{ form.password.errors }}</div>{% endif %}
     <button type="submit">Log in securely</button>
   </form>
   <p>New to ZeroDay Airways? <a href="{% url 'register' %}">Create an account</a>.</p>
 </section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/password-toggle.js' %}" defer></script>
 {% endblock %}

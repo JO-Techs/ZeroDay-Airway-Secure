@@ -41,6 +41,9 @@ class ServerRenderedJourneyTests(TransactionTestCase):
         self.assertEqual(registered.status_code, 302)
         login_page = self.client.get("/accounts/login/")
         self.assertEqual(login_page.status_code, 200)
+        self.assertContains(login_page, 'aria-label="Show password"')
+        self.assertContains(login_page, 'aria-pressed="false"')
+        self.assertContains(login_page, "js/password-toggle.js")
         logged_in = self.client.post(
             "/accounts/login/",
             {
