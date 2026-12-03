@@ -2,6 +2,8 @@
 
 A new server-rendered Django application with a same-origin Django REST Framework API. It preserves the airline booking experience—flight search/details/reviews, registration and login, profile and avatar management, bookings and cancellation, boarding-pass download, staff administration, an information page, and a health check—without importing the vulnerable source implementation.
 
+For complete startup paths (Python/SQLite, host PostgreSQL, Docker Compose, and production-like staging checks), see [`setup.md`](setup.md).
+
 The source repository `C:\Users\joelt\Development\ZeroDay-Airways` is a read-only behavior/UI reference. The target reuses the visual stylesheet and logo as static assets; it does not copy source application logic or enable URL-based avatar imports.
 
 ## Local development with SQLite
